@@ -1,9 +1,12 @@
 /* Офлайн-кэш: после первой загрузки игра работает без сети.
    Версию бампать при изменении файлов, иначе телефон отдаст старую копию. */
-const CACHE = "fruitjug-v5";
+const CACHE = "fruitjug-v6";
 const ASSETS = [
   "./",
   "./index.html",
+  "./journey/levels.js",
+  "./journey/rules.js",
+  "./journey/ui.js",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png",

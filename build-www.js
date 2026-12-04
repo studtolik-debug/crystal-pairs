@@ -6,6 +6,9 @@ const path = require("path");
 
 const FILES = [
   "index.html",
+  "journey/levels.js",
+  "journey/rules.js",
+  "journey/ui.js",
   "sw.js",
   "manifest.webmanifest",
   "icon-192.png",
