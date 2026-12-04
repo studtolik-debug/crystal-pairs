@@ -1,5 +1,6 @@
-// Запускает index.html без браузера: физика, формы и кувшин — ровно те, что в
-// игре, рисование и звук заглушены. Поверх ставятся правила уровней.
+// Запускает игру без браузера: физика, формы, кувшин и правила уровней — ровно
+// те, что в игре, рисование и звук заглушены. Какие файлы брать и в каком
+// порядке, записано в index.html.
 //
 // Всё собирается в одну функцию, а не в vm-контекст: там каждое обращение к
 // глобальной переменной идёт через перехватчик, и физика медленнее раз в сто.
@@ -35,8 +36,8 @@ module.exports = function sandbox() {
     window: { innerWidth: 480, innerHeight: 800, addEventListener() {} }
   };
   const read = f => fs.readFileSync(path.join(ROOT, f), "utf8").replace(/\r/g, "");
-  const game = [...read("index.html").matchAll(/<script>([\s\S]*?)<\/script>/g)].pop()[1];
-  const src = ["levels", "daily", "wallet", "rules", "art", "ui"].map(f => read("journey/" + f + ".js")).join("\n") + "\n" + game + `
+  const files = [...read("index.html").matchAll(/<script src="([\w./-]+)"><\/script>/g)].map(m => m[1]);
+  const src = files.map(read).join("\n") + `
     shatter = burst = pop = ring = clink = sfxDrop = sfxShatter = sfxMelon = function(){};
     return { ${OUT.join(", ")}, get S(){ return S; }, get LV(){ return LV; } };`;
   const G = new Function(...Object.keys(env), src)(...Object.values(env));
