@@ -15,16 +15,21 @@ var ECON = {
   helpFrom: 3, helpMax: 4                 /* после трёх неудач подряд +1 бросок, потом ещё по одному */
 };
 
+/* Отладка: все уровни и предметы открыты. Прогресс, книга и кошелёк у неё свои,
+   настоящие не меняются. Включают в меню, см. tapSign в ui.js. */
+var DEBUG = false;
+function slot(key){ return DEBUG ? key + "Debug" : key; }
+
 /* at — когда начала возвращаться следующая жизнь; fails — неудачи подряд по уровням */
 var WALLET_KEY = "fruitJugWallet";
 var WALLET = { coins: ECON.start, lives: ECON.lives, at: 0, fails: {} };
 
 function whole(v, lo, hi, def){ return typeof v === "number" && isFinite(v) ? Math.max(lo, Math.min(hi, Math.floor(v))) : def; }
-function saveWallet(){ storeSet(WALLET_KEY, JSON.stringify(WALLET)); }
+function saveWallet(){ storeSet(slot(WALLET_KEY), JSON.stringify(WALLET)); }
 /* prog — пройденные уровни { n: { s: звёзды } } */
 function loadWallet(prog){
   var o = null, n;
-  try { o = JSON.parse(storeGet(WALLET_KEY) || "null"); } catch(e){}
+  try { o = JSON.parse(storeGet(slot(WALLET_KEY)) || "null"); } catch(e){}
   WALLET = { coins: ECON.start, lives: ECON.lives, at: Date.now(), fails: {} };
   if (o && typeof o === "object"){
     WALLET.coins = whole(o.coins, 0, 1e6, ECON.start);

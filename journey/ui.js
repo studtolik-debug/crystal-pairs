@@ -21,10 +21,12 @@ function uiActive(){ return SCREEN !== "play" || PANEL !== ""; }
    { "1": { s: звёзды, b: меньше всего бросков }, ... } — только пройденные уровни */
 var JOURNEY_KEY = "fruitJugJourney";
 var PROG = {};
+var DEBUG_KEY = "fruitJugDebug";
 function loadProgress(){
+  DEBUG = storeGet(DEBUG_KEY) === "1";
   PROG = {};
   try {
-    var o = JSON.parse(storeGet(JOURNEY_KEY) || "{}");
+    var o = JSON.parse(storeGet(slot(JOURNEY_KEY)) || "{}");
     for (var n=1; n<=LEVELS.length; n++){
       var p = o && o[n];
       if (p && p.s >= 1 && p.s <= 3) PROG[n] = { s: p.s|0, b: p.b|0 };
@@ -36,9 +38,9 @@ function loadProgress(){
 function saveResult(n, stars, used){
   var p = PROG[n];
   PROG[n] = { s: Math.max(stars, p ? p.s : 0), b: p && p.b ? Math.min(used, p.b) : used };
-  storeSet(JOURNEY_KEY, JSON.stringify(PROG));
+  storeSet(slot(JOURNEY_KEY), JSON.stringify(PROG));
 }
-function isOpen(n){ return n >= 1 && n <= LEVELS.length && (n === 1 || !!PROG[n-1]); }
+function isOpen(n){ return n >= 1 && n <= LEVELS.length && (DEBUG || n === 1 || !!PROG[n-1]); }
 /* первый непройденный; после всех — последний */
 function nextLevel(){ for (var n=1; n<LEVELS.length; n++) if (!PROG[n]) return n; return LEVELS.length; }
 function starSum(){ var s = 0; for (var n=1; n<=LEVELS.length; n++) if (PROG[n]) s += PROG[n].s; return s; }
@@ -51,13 +53,13 @@ var BOOK = {};
 function loadBook(){
   BOOK = {};
   try {
-    var o = JSON.parse(storeGet(BOOK_KEY) || "{}");
+    var o = JSON.parse(storeGet(slot(BOOK_KEY)) || "{}");
     for (var id in RECIPES) if (o && o[id] > 0) BOOK[id] = o[id]|0;
   } catch(e){}
   /* уровни, пройденные до появления книги */
   for (var n=1; n<=LEVELS.length; n++) if (PROG[n]) LEVELS[n-1].orders.forEach(function(q){ BOOK[q[0]] = Math.max(BOOK[q[0]] || 0, q[1]); });
 }
-function addToBook(id){ BOOK[id] = (BOOK[id] || 0) + 1; storeSet(BOOK_KEY, JSON.stringify(BOOK)); }
+function addToBook(id){ BOOK[id] = (BOOK[id] || 0) + 1; storeSet(slot(BOOK_KEY), JSON.stringify(BOOK)); }
 /* рецепты острова по порядку появления: [id, первый уровень] */
 var BOOK_LIST = [];
 LEVELS.forEach(function(d, i){
@@ -69,6 +71,19 @@ LEVELS.forEach(function(d, i){
 var ITEM_FROM = {};
 LEVELS.forEach(function(d, i){ (d.items || []).forEach(function(id){ ITEM_FROM[id] = ITEM_FROM[id] || i + 1; }); });
 function newItems(n){ return (LEVELS[n-1].items || []).filter(function(id){ return ITEM_FROM[id] === n; }); }
+
+/* ============== ОТЛАДКА ==============
+   Семь быстрых нажатий на вывеску в меню. В отладке нажатие на сердце даёт все
+   жизни или отнимает их, на монеты — добавляет сотню. */
+var SIGN = { n: 0, t: 0 };
+function tapSign(){
+  var t = performance.now();
+  SIGN.n = t - SIGN.t < 700 ? SIGN.n + 1 : 1; SIGN.t = t;
+  if (SIGN.n >= 7){ SIGN.n = 0; setDebug(!DEBUG); }
+}
+function setDebug(on){ storeSet(DEBUG_KEY, on ? "1" : ""); loadProgress(); sfxWin(); }
+function debugLives(){ WALLET.lives = WALLET.lives < ECON.lives ? ECON.lives : 0; WALLET.at = Date.now(); saveWallet(); }
+function debugCoins(){ WALLET.coins += 100; saveWallet(); }
 
 /* ============== ПЕРЕХОДЫ ============== */
 function uiStart(){ loadProgress(); goMenu(); }
@@ -377,7 +392,7 @@ function drawCharged(){
    с которыми игрок уже прошёл уровень; перец нужен лишь там, где есть лёд. */
 var KIT_X = 42, KIT_Y = 136, KIT_STEP = 70;
 function kitFor(n){
-  return Object.keys(ITEMS).filter(function(id){ return PROG[ITEM_FROM[id]] && (id !== "chili" || LEVELS[n-1].ice); });
+  return Object.keys(ITEMS).filter(function(id){ return (DEBUG || PROG[ITEM_FROM[id]]) && (id !== "chili" || LEVELS[n-1].ice); });
 }
 /* почему предмет сейчас нельзя взять; пустая строка — можно */
 function kitBar(id){
@@ -475,6 +490,7 @@ function pill(x, y, icon, label, align){
   ctx.strokeStyle = "rgba(255,210,150,.35)"; ctx.lineWidth = 1.2; ctx.stroke();
   if (icon === "coin") drawCoin(x + 17, y, 9.5); else drawHeart(x + 17, y, 9, WALLET.lives ? 1 : lifePart());
   text(label, x + 30 + tw/2, y + 5.5, "700 16px", "#fff");
+  if (DEBUG && SCREEN !== "play") hit(x, y - 20, w, 40, tap(icon === "coin" ? debugCoins : debugLives));
   return w;
 }
 function livesPill(x, y, align){
@@ -571,6 +587,8 @@ function drawMenu(){
   sign(64, y, 352, 112);
   outlined("Фруктовый", 240, y + 48, 38, "#ffe9a8");
   outlined("кувшин", 240, y + 92, 38, "#ffb3c8");
+  hit(64, y, 352, 112, tapSign);
+  if (DEBUG) btn(120, y + 122, 240, 48, "Отладка включена", "нажмите, чтобы выключить", "", function(){ setDebug(false); });
 
   var n = nextLevel(), done = !!PROG[LEVELS.length];
   btn(70, bot - 176, 340, 70, "Путешествие",
