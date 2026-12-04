@@ -8,6 +8,7 @@ const FILES = [
   "index.html",
   "journey/levels.js",
   "journey/rules.js",
+  "journey/art.js",
   "journey/ui.js",
   "sw.js",
   "manifest.webmanifest",

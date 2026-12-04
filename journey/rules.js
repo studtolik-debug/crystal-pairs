@@ -12,9 +12,12 @@
 /* Супер-предметы — обычные тела кувшина со своими номерами после арбуза */
 var IT_STAR = 8, IT_SHAKER = 9, IT_CHILI = 10;
 var ITEMS = {
-  star:   { tier: IT_STAR,   name: "Карамбола", r: 28 }, /* первый задетый фрукт вырастает на ступень */
-  shaker: { tier: IT_SHAKER, name: "Шейкер",  r: 30 },   /* следующий заказ смешается сам, без касания */
-  chili:  { tier: IT_CHILI,  name: "Перец",   r: 24 }    /* весь лёд рядом и по слою с остального */
+  /* первый задетый фрукт вырастает на ступень */
+  star:   { tier: IT_STAR,   name: "Карамбола", r: 28, c: [255,206,56],  d: [160,98,4],   l: [255,246,170] },
+  /* следующий заказ смешается сам, без касания */
+  shaker: { tier: IT_SHAKER, name: "Шейкер",    r: 30, c: [186,204,220], d: [62,78,96],   l: [244,252,255] },
+  /* весь лёд рядом и по слою с остального */
+  chili:  { tier: IT_CHILI,  name: "Перец",     r: 24, c: [240,44,24],   d: [120,8,0],    l: [255,170,90] }
 };
 var CHILI_REACH = 95;
 var ICE_REACH = 16;                       /* лёд тает, если слияние или коктейль было ближе */
@@ -22,11 +25,11 @@ var FRUIT_TOP = 7;
 
 var LV = null;                            /* идущий уровень; null — бесконечная игра */
 
-/* Предметы появятся в игре в итерации 2, пока их ставит только симулятор */
+/* Предметы — такие же тела, как фрукты, только круглые: дописываем их в таблицы игры */
 function installItems(){
   for (var id in ITEMS){
     var it = ITEMS[id];
-    FRUITS[it.tier] = { name: it.name, r: it.r, c: [255,220,90], d: [120,80,10], l: [255,246,200], item: id };
+    FRUITS[it.tier] = { name: it.name, r: it.r, c: it.c, d: it.d, l: it.l, item: id };
     SHAPES[it.tier] = { c: [[0, 0, it.r]], R: it.r, k2: it.r*it.r/2, top: it.r, bot: it.r, hw: it.r,
                         ix: 0, iy: 0, iw: 0, ih: 0, hx: 0, hy: -it.r };
   }
@@ -50,6 +53,12 @@ function levelPick(){
   }
   return LV.bag.pop();
 }
+
+/* Можно ли бросить то, что в руке. Предмет — подарок: его можно бросить,
+   даже когда бросков не осталось. Так же считали боты запас бросков. */
+function levelCanDrop(){ return !LV.won && !LV.lost && (S.left > 0 || S.queue[0] > FRUIT_TOP); }
+/* дойдёт ли очередь до следующего фрукта */
+function levelHasNext(){ return S.queue[1] > FRUIT_TOP || S.left > (S.queue[0] > FRUIT_TOP ? 0 : 1); }
 
 /* boost — предметы, взятые с собой за монеты: они падают первыми */
 function levelStart(def, boost){
@@ -119,7 +128,7 @@ function recipePass(){
   for (i=0; i<list.length && LV.shake; i++){
     n = list[i];
     if (n.left > 0 && n.mix.every(function(t){ return freeOf(t).length; })){
-      LV.shake--; serve(n, n.mix.map(function(t){ return freeOf(t)[0]; }));
+      LV.shake--; serve(n, n.mix.map(function(t){ return freeOf(t)[0]; }), true);
     }
   }
 }
@@ -151,11 +160,11 @@ function findMix(mix){
   }
   return null;
 }
-function serve(n, hit){
+function serve(n, hit, byShaker){
   thawNear(hit);
-  for (var i=0; i<hit.length; i++){ hit[i].dead = true; shatter(hit[i]); }
+  for (var i=0; i<hit.length; i++){ hit[i].dead = true; if (!byShaker) shatter(hit[i]); }
   n.left--; LV.served++;
-  if (LV.onServe) LV.onServe(n, hit);
+  if (LV.onServe) LV.onServe(n, hit, !!byShaker);
   for (i=0; i<LV.need.length; i++) if (LV.need[i].left > 0) return;
   LV.won = true;
 }
@@ -192,7 +201,7 @@ function itemPass(){
 }
 function useItem(it, hit){
   var gs = S.gems, n = gs.length, i;
-  it.dead = true; shatter(it);
+  it.dead = true;
   if (LV.onItem) LV.onItem(it, hit);
   if (it.tier === IT_STAR){
     if (!hit || hit.tier > FRUIT_TOP) return;
@@ -220,7 +229,7 @@ function levelCheck(dt){
   }
   S.danger = above ? S.danger + dt : 0;
   if (S.danger > DANGER_HOLD){ LV.lost = "overflow"; return; }
-  if (S.left > 0){ LV.quiet = 0; return; }
+  if (levelCanDrop()){ LV.quiet = 0; S.endWait = 0; return; }
   LV.quiet = busy ? 0 : LV.quiet + dt;
   S.endWait += dt;
   if (LV.quiet > 0.8 || S.endWait > 5) LV.lost = "drops";

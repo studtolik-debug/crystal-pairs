@@ -1,0 +1,174 @@
+/* Рисунки «Путешествия», сделанные кодом: лёд и три супер-предмета.
+   Предметы печёт в спрайты buildSprites, как ящик. Когда появятся картинки,
+   они встанут на место drawItem, остальное не изменится. */
+"use strict";
+
+/* ============== ЛЁД ==============
+   Гранёный многоугольник, описанный вокруг тела фрукта: граней десять, каждая
+   касается тела. Фрукт внутри видно. У двойного льда толстая кромка. */
+var ICE_SPR = {};
+function drawIce(g){
+  var key = g.tier + "x" + Math.min(2, g.ice);
+  var sp = ICE_SPR[key] || (ICE_SPR[key] = iceSprite(g.tier, Math.min(2, g.ice)));
+  ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(g.angle);
+  ctx.drawImage(sp.cv, -sp.b/2, -sp.b/2, sp.b, sp.b);
+  ctx.restore();
+}
+function iceSprite(tier, layers){
+  var sh = SHAPES[tier], N = 10, h = [], out = [], i, k;
+  for (i=0; i<N; i++){
+    var a = (i + 0.25)/N*6.2832, m = 0;
+    for (k=0; k<sh.c.length; k++) m = Math.max(m, sh.c[k][0]*Math.cos(a) + sh.c[k][1]*Math.sin(a) + sh.c[k][2]);
+    h.push([a, m + (layers > 1 ? 4 : 1)]);
+  }
+  for (i=0; i<N; i++){                    /* вершина — пересечение соседних граней */
+    var p = h[i], q = h[(i+1)%N], d = Math.sin(q[0] - p[0]);
+    out.push([(p[1]*Math.sin(q[0]) - q[1]*Math.sin(p[0]))/d, (q[1]*Math.cos(p[0]) - p[1]*Math.cos(q[0]))/d]);
+  }
+  function path(s){
+    ctx.beginPath();
+    for (var j=0; j<N; j++) ctx[j ? "lineTo" : "moveTo"](out[j][0]*s, out[j][1]*s);
+    ctx.closePath();
+  }
+  var box = (sh.R + 14)*2.2, IN = 0.74;
+  return { b: box, cv: spriteCanvas(box, function(){
+    path(1);
+    var g = ctx.createLinearGradient(-sh.hw, -sh.top, sh.hw, sh.bot);
+    g.addColorStop(0, "rgba(205,242,255," + (layers > 1 ? 0.74 : 0.62) + ")");
+    g.addColorStop(0.5, "rgba(98,194,250," + (layers > 1 ? 0.4 : 0.36) + ")");
+    g.addColorStop(1, "rgba(36,116,222," + (layers > 1 ? 0.72 : 0.62) + ")");
+    ctx.fillStyle = g; ctx.fill();
+    /* скосы: грани сверху слева светлые, снизу справа тёмные */
+    for (var j=0; j<N; j++){
+      var A = out[j], B = out[(j+1)%N], lit = -((A[0] + B[0])*0.6 + (A[1] + B[1])*0.8)/(2*sh.R);
+      ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.lineTo(B[0]*IN, B[1]*IN); ctx.lineTo(A[0]*IN, A[1]*IN);
+      ctx.closePath();
+      ctx.fillStyle = lit > 0 ? "rgba(255,255,255," + lit*0.5 + ")" : "rgba(20,70,130," + -lit*0.34 + ")";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(A[0]*IN, A[1]*IN); ctx.stroke();
+    }
+    path(IN); ctx.strokeStyle = "rgba(255,255,255,.45)"; ctx.lineWidth = 1; ctx.stroke();
+    path(1); ctx.strokeStyle = "rgba(240,252,255,.95)"; ctx.lineWidth = layers > 1 ? 4.5 : 1.8; ctx.stroke();
+    if (layers > 1){                      /* второй слой — толстая кромка и голубая кайма внутри неё */
+      path(0.9); ctx.strokeStyle = "rgba(70,150,230,.7)"; ctx.lineWidth = 2; ctx.stroke();
+    }
+    star4(-sh.hw*0.5, -sh.top*0.55, 7, 0.95);
+    star4(sh.hw*0.55, sh.bot*0.4, 4.5, 0.8);
+  }) };
+}
+
+/* ============== СУПЕР-ПРЕДМЕТЫ ==============
+   Гранёные, как и фрукты, и с мерцающим ореолом: подарок должно быть видно сразу. */
+function itemGlow(tier){ return tier > FRUIT_TOP ? 1.1 + 0.4*Math.sin(S.time*4) : 0; }
+function drawItem(id, r){ if (id === "star") drawStarfruit(r); else if (id === "shaker") drawShaker(r); else drawChili(r); }
+
+/* ломаная или многоугольник из [x, y, x, y, ...] в долях r */
+function poly(r, p, open){
+  ctx.beginPath();
+  for (var i=0; i<p.length; i+=2) ctx[i ? "lineTo" : "moveTo"](p[i]*r, p[i+1]*r);
+  if (!open) ctx.closePath();
+}
+
+/* долька карамболы: пять лучей, грани через одну светлые и тёмные */
+function drawStarfruit(r){
+  var P = [], i, a, q;
+  for (i=0; i<10; i++){
+    a = -Math.PI/2 + i*Math.PI/5; q = (i % 2 ? 0.56 : 1.14)*r;
+    P.push([Math.cos(a)*q, Math.sin(a)*q]);
+  }
+  function path(k){
+    ctx.beginPath();
+    for (var j=0; j<10; j++) ctx[j ? "lineTo" : "moveTo"](P[j][0]*k, P[j][1]*k);
+    ctx.closePath();
+  }
+  ctx.lineJoin = "round";
+  path(1); ctx.fillStyle = "#f2a516"; ctx.fill();
+  ctx.lineWidth = r*0.2; ctx.strokeStyle = "#f2a516"; ctx.stroke();            /* лучи скруглены обводкой */
+  ctx.shadowColor = "rgba(0,0,0,0)";
+  for (i=0; i<10; i++){
+    var A = P[i], B = P[(i+1)%10];
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.closePath();
+    ctx.fillStyle = i % 2 ? "#ffd640" : "#fff09a"; ctx.fill();
+  }
+  /* светлая мякоть и косточки */
+  path(0.62); ctx.fillStyle = "rgba(255,252,214,.72)"; ctx.fill();
+  ctx.strokeStyle = "rgba(226,150,10,.55)"; ctx.lineWidth = 1; ctx.stroke();
+  for (i=0; i<5; i++){
+    a = -Math.PI/2 + i*Math.PI*0.4;
+    ctx.save(); ctx.rotate(a); ctx.fillStyle = "#b86a10";
+    ctx.beginPath(); ctx.ellipse(r*0.3, 0, r*0.11, r*0.05, 0, 0, 6.283); ctx.fill(); ctx.restore();
+  }
+  ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(P[8][0]*0.96, P[8][1]*0.96); ctx.lineTo(P[9][0], P[9][1]); ctx.lineTo(P[0][0]*0.96, P[0][1]*0.96); ctx.stroke();
+  star4(-r*0.3, -r*0.42, r*0.3, 0.95); star4(r*0.62, -r*0.16, r*0.18, 0.85);
+}
+
+/* барный шейкер: стакан, плечики, крышка; сталь с гранями и апельсиновым поясом */
+function drawShaker(r){
+  ctx.save(); ctx.rotate(0.2); ctx.lineJoin = "round";
+  var BODY = [-0.62,-0.3, 0.62,-0.3, 0.47,0.98, -0.47,0.98];
+  var NECK = [-0.62,-0.34, -0.36,-0.7, 0.36,-0.7, 0.62,-0.34];
+  var CAP  = [-0.27,-0.72, -0.23,-1.06, 0.23,-1.06, 0.27,-0.72];
+  function steel(p, dark){
+    var g = ctx.createLinearGradient(-0.62*r, 0, 0.62*r, 0);
+    g.addColorStop(0, dark ? "#556472" : "#6f8191"); g.addColorStop(0.2, "#f2f9ff"); g.addColorStop(0.42, "#a9bccb");
+    g.addColorStop(0.66, "#e4eff7"); g.addColorStop(1, dark ? "#46535f" : "#5c6c7b");
+    poly(r, p); ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = "#33414e"; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  steel(BODY);
+  ctx.shadowColor = "rgba(0,0,0,0)";
+  steel(NECK, true); steel(CAP);
+  /* грани на стакане */
+  ctx.lineWidth = 0.9; ctx.strokeStyle = "rgba(40,60,78,.3)";
+  poly(r, [-0.3,-0.3, -0.24,0.98], true); ctx.stroke();
+  poly(r, [0.14,-0.3, 0.1,0.98], true); ctx.stroke();
+  /* пояс с долькой */
+  poly(r, [-0.575,0.08, 0.575,0.08, 0.52,0.56, -0.52,0.56]);
+  var b = ctx.createLinearGradient(-0.6*r, 0, 0.6*r, 0);
+  b.addColorStop(0, "#c24a10"); b.addColorStop(0.3, "#ffb04a"); b.addColorStop(0.7, "#ff8a24"); b.addColorStop(1, "#b23f0c");
+  ctx.fillStyle = b; ctx.fill();
+  ctx.fillStyle = "#fff2cc"; ctx.beginPath(); ctx.arc(0, 0.32*r, 0.19*r, 0, 6.283); ctx.fill();
+  ctx.strokeStyle = "#ff8a24"; ctx.lineWidth = 1.2;
+  for (var i=0; i<3; i++){
+    var a = i*Math.PI/3 + 0.3;
+    ctx.beginPath(); ctx.moveTo(-Math.cos(a)*0.15*r, 0.32*r - Math.sin(a)*0.15*r);
+    ctx.lineTo(Math.cos(a)*0.15*r, 0.32*r + Math.sin(a)*0.15*r); ctx.stroke();
+  }
+  star4(-0.36*r, -0.12*r, r*0.26, 0.95); star4(0.1*r, -0.88*r, r*0.15, 0.9);
+  ctx.restore();
+}
+
+/* острый перец: изогнутый стручок с гранями и зелёная шапочка */
+function drawChili(r){
+  ctx.save(); ctx.lineJoin = "round";
+  function pod(){
+    ctx.beginPath(); ctx.moveTo(-0.86*r, -0.5*r);
+    ctx.bezierCurveTo(-0.62*r, -1.0*r, 0.02*r, -0.86*r, 0.28*r, -0.36*r);
+    ctx.bezierCurveTo(0.52*r, 0.1*r, 0.72*r, 0.5*r, 1.16*r, 0.86*r);
+    ctx.bezierCurveTo(0.42*r, 1.06*r, -0.22*r, 0.78*r, -0.52*r, 0.36*r);
+    ctx.bezierCurveTo(-0.74*r, 0.06*r, -0.86*r, -0.18*r, -0.86*r, -0.5*r);
+    ctx.closePath();
+  }
+  pod();
+  var g = ctx.createLinearGradient(-0.7*r, -0.8*r, 0.5*r, 0.9*r);
+  g.addColorStop(0, "#ff6a3c"); g.addColorStop(0.45, "#ee2416"); g.addColorStop(1, "#9c0606");
+  ctx.fillStyle = g; ctx.fill();
+  ctx.shadowColor = "rgba(0,0,0,0)";
+  ctx.save(); pod(); ctx.clip();
+  /* грани: светлая полоса по хребту, тёмная по брюшку */
+  poly(r, [-0.7,-0.66, -0.2,-0.74, 0.12,-0.28, 0.4,0.26, 1.16,0.86, 0.3,0.42, -0.2,-0.1]);
+  ctx.fillStyle = "rgba(255,190,120,.5)"; ctx.fill();
+  poly(r, [-0.2,-0.74, 0.28,-0.5, 0.4,0.26, 0.12,-0.28]); ctx.fillStyle = "rgba(255,120,70,.45)"; ctx.fill();
+  poly(r, [-0.9,-0.1, -0.42,0.16, 0.1,0.6, 1.16,0.86, 0.1,1.1, -0.7,0.6]); ctx.fillStyle = "rgba(96,0,0,.42)"; ctx.fill();
+  ctx.restore();
+  pod(); ctx.strokeStyle = "#7c0404"; ctx.lineWidth = 1.4; ctx.stroke();
+  /* шапочка и хвостик */
+  ctx.strokeStyle = "#2f7d1e"; ctx.lineWidth = r*0.17; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(-0.66*r, -0.74*r); ctx.quadraticCurveTo(-0.72*r, -1.06*r, -0.42*r, -1.2*r); ctx.stroke();
+  poly(r, [-0.98,-0.42, -0.94,-0.84, -0.56,-0.98, -0.2,-0.82, -0.34,-0.6, -0.5,-0.7, -0.62,-0.44, -0.76,-0.62]);
+  ctx.fillStyle = "#57b336"; ctx.fill(); ctx.strokeStyle = "#256416"; ctx.lineWidth = 1.2; ctx.stroke();
+  star4(-0.16*r, -0.38*r, r*0.3, 0.95); star4(0.5*r, 0.44*r, r*0.17, 0.8);
+  ctx.restore();
+}

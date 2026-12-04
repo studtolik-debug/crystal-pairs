@@ -88,6 +88,10 @@ function report() {
     const reach = used.middle.filter(x => x < Infinity).length / used.middle.length;
     if (N === Infinity) { N = q(used.middle, Math.max(0.01, reach*0.97)); note = " цель недостижима, предел " + pct(reach); }
     const stars = [q(used.middle, d.pass*0.25), q(used.middle, d.pass*0.6)];
+    // пороги обязаны различаться, иначе две звезды получить нельзя
+    stars[1] = Math.min(N - 1, Math.max(stars[1], stars[0] + 1)); stars[0] = Math.min(stars[0], stars[1] - 1);
+    const top = used.middle.filter(u => u <= stars[0]).length / used.middle.length;
+    if (top < 0.08) note += " три звезды берут лишь " + pct(top).trim() + " — уровень слишком жёсткий";
     const win = b => used[b].filter(x => x <= N).length / used[b].length;
     const over = r.middle.filter(x => x.lost === "overflow" && x.drops <= N).length / r.middle.length;
     rows.push({ l, N, stars, pass: d.pass, used, p: { novice: win("novice"), middle: win("middle"), master: win("master") }, over, min: th.min });

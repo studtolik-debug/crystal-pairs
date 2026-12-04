@@ -36,6 +36,7 @@
      сверху у них только данные, функции игры они зовут уже на ходу. -->
 <script src="journey/levels.js"></script>
 <script src="journey/rules.js"></script>
+<script src="journey/art.js"></script>
 <script src="journey/ui.js"></script>
 <script>
 "use strict";
@@ -939,6 +940,7 @@ function updateFx(dt){
     var f = S.flyers[i];
     f.t += dt/0.8;
     if (f.t < 1) keep.push(f);
+    else if (f.icon) LV && (LV.shakeBump = 0.4);      /* предмет или фрукт долетел до шейкера */
     else { if (f.need) f.need.bump = 0.4; else S.cocktailBump = 0.4; tone(1568, 0.25, "sine", 0.08); tone(2093, 0.3, "sine", 0.06, 0.06); }
   }
   S.flyers = keep;
@@ -1327,6 +1329,7 @@ function buildSprites(){
       var body = spriteCanvas(box, function(){
         ctx.shadowColor = "rgba(0,0,0,.35)"; ctx.shadowBlur = 6; ctx.shadowOffsetY = 3;
         if (d.crate) drawCrate(d.r);
+        else if (d.item) drawItem(d.item, d.r);
         else {
           /* тень одним тёмным силуэтом, чтобы полупрозрачное стекло не дало двойную */
           bodyPath(tier, d.r); ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.fill();
@@ -1334,7 +1337,7 @@ function buildSprites(){
           drawFruitBody(tier, d.r);
         }
       });
-      var gloss = d.crate ? null : spriteCanvas(box, function(){ drawGloss(tier, d.r); });
+      var gloss = d.crate || d.item ? null : spriteCanvas(box, function(){ drawGloss(tier, d.r); });
       SPRITES[tier] = { body: body, gloss: gloss, box: box };
     })(i);
   }
@@ -1416,7 +1419,7 @@ function drawFruit(tier, x, y, r, angle, alpha, glow){
   ctx.restore();
 }
 function drawFruitObj(g){
-  var r = g.r, glow = 0;
+  var r = g.r, glow = itemGlow(g.tier);
   if (g.pop < 1){
     /* новый фрукт «выдувается» из осколков с лёгким перелётом */
     var q = g.pop, c = 1.7;
@@ -1919,7 +1922,7 @@ function drawDangerLine(){
   ctx.restore();
 }
 
-function canDrop(){ return !S.over && S.left > 0 && !(LV && (LV.won || LV.lost)); }
+function canDrop(){ return LV ? levelCanDrop() : !S.over && S.left > 0; }
 
 function drawGuide(){
   if (!canDrop() || S.cool > 0) return;
@@ -1951,7 +1954,7 @@ function drawDropper(){
     var hx = (Math.cos(sway)*sh.hx - Math.sin(sway)*sh.hy)*k, hy = (Math.sin(sway)*sh.hx + Math.cos(sway)*sh.hy)*k;
     ctx.strokeStyle = "rgba(240,220,180,.75)"; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(clipX, RAIL_Y + 10); ctx.lineTo(x + hx, fy + hy + 1); ctx.stroke();
-    drawFruit(t, x, fy, r*k, sway, e, 0);
+    drawFruit(t, x, fy, r*k, sway, e, itemGlow(t));
   }
   /* прищепка */
   ctx.fillStyle = "#c98f4c"; roundRect(clipX - 4.5, RAIL_Y - 9, 9, 22, 3); ctx.fill();
@@ -2082,14 +2085,16 @@ function drawCocktail(x, y, s, tint){
 function drawFlyers(){
   for (var i=0;i<S.flyers.length;i++){
     var f = S.flyers[i], t = f.t, e = t*t*(3 - 2*t);
-    var to = f.need ? f.need.at : COCKTAIL_AT;
+    if (t < 0) continue;                /* ещё не вылетел */
+    var to = f.to || (f.need ? f.need.at : COCKTAIL_AT);
     var x = f.x + (to.x - f.x)*e;
     var y = f.y + (to.y - f.y)*e - Math.sin(t*Math.PI)*90;
     var s = 13*HUD.u + 30*Math.sin(Math.min(1, t*1.6)*Math.PI*0.5)*(1 - e);
     ctx.save();
     ctx.globalAlpha = Math.min(1, t*6);
     ctx.shadowColor = "rgba(255,200,120,.8)"; ctx.shadowBlur = 14;
-    drawCocktail(x, y, s, f.need && RECIPES[f.need.id].tint);
+    if (f.icon) drawFruitIcon(f.icon, x, y, FRUITS[f.icon].r*2*(1 - e) + 30*e, ctx.globalAlpha);
+    else drawCocktail(x, y, s, f.need && RECIPES[f.need.id].tint);
     ctx.restore();
   }
 }
@@ -2253,7 +2258,7 @@ function drawCounterUi(){
   ctx.font = "600 9px \"Trebuchet MS\", system-ui, sans-serif";
   ctx.fillStyle = "rgba(255,220,160,.7)";
   ctx.fillText("СЛЕДУЮЩИЙ", B.w/2, B.h - 6);
-  if (!LV || S.left > 1 || S.queue[0] > FRUIT_TOP) drawFruitIcon(S.queue[1], B.w/2, 26, 36, 0.95);
+  if (!LV || levelHasNext()) drawFruitIcon(S.queue[1], B.w/2, 26, 36, 0.95);
   else {                              /* на уровне после последнего броска фруктов не будет */
     ctx.font = "700 22px \"Trebuchet MS\", system-ui, sans-serif"; ctx.fillText("—", B.w/2, 34);
   }
@@ -2617,6 +2622,7 @@ if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0){
   });
 }
 
+installItems();                     /* карамбола, шейкер и перец «Путешествия» */
 buildSprites();
 buildScene();
 fitView(true);                      /* размер канвы, полосы фона, раскладка панелей и лестница */

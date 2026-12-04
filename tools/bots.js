@@ -149,7 +149,7 @@ function play(G, def, bot, seed, cap, boost) {
   const S = G.S, LV = G.LV;
   let used = 0;
   while (!LV.won && !LV.lost) {
-    if (S.left > 0) {
+    if (G.levelCanDrop()) {
       S.cool = 0; S.aimX = chooseX(G, b);
       G.fire(); used = S.drops;
     }

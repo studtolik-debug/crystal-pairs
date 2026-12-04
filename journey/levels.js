@@ -63,6 +63,6 @@ var LEVELS = [
   { pass:.88, pool:[0,2,2,2,1], orders:[["citrus",2],["jungle",1]], items:["chili"], every:6, ice:[[3,-90,2],[4,-20,2],[3,60,2]], drops:15, stars:[10,11] },
   { pass:.78, pool:[0,2,2,2,1], orders:[["storm",2],["coral",2]], items:["chili","star"], every:9, ice:[[4,-80,2],[5,10,2],[2,90,2]], drops:32, stars:[16,23] },
   { pass:.72, pool:[0,2,2,2,1], orders:[["gold",1],["carnival",2]], items:["shaker","star"], every:9, ice:[[5,-60,1],[5,60,1]], drops:22, stars:[15,17] },
-  { pass:.66, pool:[0,3,2,2,1], orders:[["gold",1],["storm",1],["flamingo",2]], items:["chili","shaker","star"], every:9, ice:[[4,-100,2],[5,-15,1],[4,80,2]], drops:25, stars:[24,24] },
+  { pass:.66, pool:[0,2,3,2,1], orders:[["gold",1],["storm",1],["flamingo",2]], items:["chili","shaker","star"], every:8, ice:[[4,-100,2],[5,-15,1],[4,80,2]], drops:25, stars:[21,22] },
   { pass:.50, pool:[0,2,2,2,1], orders:[["gold",2],["carnival",2]], items:["star","shaker","chili"], every:8, ice:[[5,-70,2],[4,0,2],[5,70,2]], drops:24, stars:[14,20] }
 ];

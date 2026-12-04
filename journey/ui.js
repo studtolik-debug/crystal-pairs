@@ -1,14 +1,13 @@
-/* Экраны «Путешествия»: меню, список уровней, заказы над кувшином, панели
-   начала, паузы и итогов, лёд, подсказки и сохранённый прогресс.
+/* Экраны «Путешествия»: меню, список уровней, книга рецептов, заказы над
+   кувшином, панели начала, паузы и итогов, подсказки и сохранённый прогресс.
 
    Рисуется на той же канве, что и игра, её же функциями. Кнопки объявляются
    прямо при рисовании (hit, btn): что нарисовано последним кадром, то и
-   нажимается. Правила уровней — в rules.js, данные — в levels.js. */
+   нажимается. Правила уровней — в rules.js, данные — в levels.js, лёд и
+   предметы рисует art.js. */
 "use strict";
 
-var LEVELS_OPEN = 10;                     /* уровней готово; остальные — в итерации 2 */
-
-var SCREEN = "menu";                      /* menu | levels | play */
+var SCREEN = "menu";                      /* menu | levels | book | play */
 var PANEL = "";                           /* поверх экрана: intro | pause | win | lose */
 var PANEL_T = 0;                          /* секунд с открытия панели */
 var PANEL_GUARD = 0.35;                   /* сразу после открытия палец, занятый игрой, не должен ничего нажать */
@@ -30,17 +29,47 @@ function loadProgress(){
       if (p && p.s >= 1 && p.s <= 3) PROG[n] = { s: p.s|0, b: p.b|0 };
     }
   } catch(e){}
+  loadBook();
 }
 function saveResult(n, stars, used){
   var p = PROG[n];
   PROG[n] = { s: Math.max(stars, p ? p.s : 0), b: p && p.b ? Math.min(used, p.b) : used };
   storeSet(JOURNEY_KEY, JSON.stringify(PROG));
 }
-function isOpen(n){ return n >= 1 && n <= LEVELS_OPEN && (n === 1 || !!PROG[n-1]); }
+function isOpen(n){ return n >= 1 && n <= LEVELS.length && (n === 1 || !!PROG[n-1]); }
 /* первый непройденный; после всех — последний */
-function nextLevel(){ for (var n=1; n<LEVELS_OPEN; n++) if (!PROG[n]) return n; return LEVELS_OPEN; }
-function starSum(){ var s = 0; for (var n=1; n<=LEVELS_OPEN; n++) if (PROG[n]) s += PROG[n].s; return s; }
+function nextLevel(){ for (var n=1; n<LEVELS.length; n++) if (!PROG[n]) return n; return LEVELS.length; }
+function starSum(){ var s = 0; for (var n=1; n<=LEVELS.length; n++) if (PROG[n]) s += PROG[n].s; return s; }
 function stopName(n){ return STOPS[((n-1)/STOP_LEN)|0]; }
+
+/* Книга рецептов: сколько каждого коктейля приготовлено, { breeze: 12, ... }.
+   Рецепт открывается с первого бокала, даже если уровень потом проигран. */
+var BOOK_KEY = "fruitJugBook";
+var BOOK = {};
+function loadBook(){
+  BOOK = {};
+  try {
+    var o = JSON.parse(storeGet(BOOK_KEY) || "{}");
+    for (var id in RECIPES) if (o && o[id] > 0) BOOK[id] = o[id]|0;
+  } catch(e){}
+  /* уровни, пройденные до появления книги */
+  for (var n=1; n<=LEVELS.length; n++) if (PROG[n]) LEVELS[n-1].orders.forEach(function(q){ BOOK[q[0]] = Math.max(BOOK[q[0]] || 0, q[1]); });
+}
+function addToBook(id){ BOOK[id] = (BOOK[id] || 0) + 1; storeSet(BOOK_KEY, JSON.stringify(BOOK)); }
+/* рецепты острова по порядку появления: [id, первый уровень] */
+var BOOK_LIST = [];
+LEVELS.forEach(function(d, i){
+  d.orders.forEach(function(q){
+    if (!BOOK_LIST.some(function(b){ return b[0] === q[0]; })) BOOK_LIST.push([q[0], i + 1]);
+  });
+});
+/* предметы, которые на этом уровне встречаются впервые */
+function newItems(n){
+  return (LEVELS[n-1].items || []).filter(function(id){
+    for (var i=0; i<n-1; i++) if ((LEVELS[i].items || []).indexOf(id) >= 0) return false;
+    return true;
+  });
+}
 
 /* ============== ПЕРЕХОДЫ ============== */
 function uiStart(){ loadProgress(); goMenu(); }
@@ -66,6 +95,7 @@ function goLevels(){
   if (SCREEN === "play") showcase();
   SCREEN = "levels"; openPanel("");
 }
+function goBook(){ SCREEN = "book"; openPanel(""); }
 function playEndless(){
   LV = null;
   if (ENDLESS){ S = ENDLESS; ENDLESS = null; } else reset();
@@ -75,10 +105,12 @@ function restartEndless(){ LV = null; reset(); openPanel(""); }
 /* again — повторная попытка: заказы игрок уже видел, сразу в игру */
 function playLevel(n, again){
   levelStart(LEVELS[n-1]);
-  LV.n = n; LV.endT = 0; LV.hint = 0; LV.rung = 0;
-  LV.hints = PROG[n] ? [] : HINTS[n] || [];
+  LV.n = n; LV.endT = 0; LV.rung = 0; LV.shakeBump = 0; LV.used = {}; LV.mixed = 0;
+  LV.fresh = {};                          /* рецепты, которых ещё нет в книге: на панели начала у них пометка */
+  LV.need.forEach(function(o){ LV.fresh[o.id] = !BOOK[o.id]; });
+  LV.hints = PROG[n] ? [] : (HINTS[n] || []).slice();
   for (var i=0; i<LV.need.length; i++){ LV.need[i].at = { x: W/2, y: HUD.y }; LV.need[i].bump = 0; }
-  LV.onMerge = fxMerge; LV.onServe = fxServe; LV.onCrack = fxCrack;
+  LV.onMerge = fxMerge; LV.onServe = fxServe; LV.onCrack = fxCrack; LV.onItem = fxItem;
   SCREEN = "play"; openPanel(again === true ? "" : "intro");
 }
 function openPause(){
@@ -92,7 +124,12 @@ function uiTick(dt){
   if (!LV || SCREEN !== "play") return;
   var i;
   for (i=0; i<LV.need.length; i++) LV.need[i].bump = Math.max(0, LV.need[i].bump - dt);
-  while (LV.hint < LV.hints.length && LV.hints[LV.hint].done()) LV.hint++;
+  LV.shakeBump = Math.max(0, LV.shakeBump - dt);
+  LV.hints = LV.hints.filter(function(h){ return !h.done(); });
+  for (i=0; i<S.flyers.length; i++){
+    var c = S.flyers[i];                  /* шейкер домешал — коктейль вылетает из него */
+    if (c.wait && c.t >= 0){ c.wait = false; fxPour(c.need, c.x, c.y); }
+  }
   if (PANEL === "win"){
     /* звёзды загораются по одной */
     while (LV.rung < LV.stars && PANEL_T > 0.35 + LV.rung*0.3){
@@ -120,16 +157,52 @@ function fxMerge(a, b){
   S.shake = Math.min(8, 1 + t*1.3);
   sfxShatter(a.tier);
 }
-function fxServe(n, hit){
-  var R = RECIPES[n.id], x = 0, y = 0, i;
+function fxServe(n, hit, byShaker){
+  var x = 0, y = 0, i;
+  addToBook(n.id);
+  if (byShaker){
+    /* фрукты летят в шейкер, он встряхивает, и только потом вылетает бокал */
+    LV.mixed++;
+    for (i=0; i<hit.length; i++) S.flyers.push({ x: hit[i].x, y: hit[i].y, t: 0, icon: hit[i].tier, to: SHAKER_AT });
+    S.flyers.push({ x: SHAKER_AT.x, y: SHAKER_AT.y, t: -1.5, need: n, wait: true });
+    sfxShake();
+    return;
+  }
   for (i=0; i<hit.length; i++){ x += hit[i].x/hit.length; y += hit[i].y/hit.length; }
   S.flyers.push({ x: x, y: y, t: 0, need: n });
+  fxPour(n, x, y);
+}
+function fxPour(n, x, y){
+  var R = RECIPES[n.id];
   ring(x, y, 46, [255,255,255]);
   burst(x, y, R.tint[0], 22, 300); burst(x, y, R.tint[1], 22, 220);
   /* надпись не должна уйти за край поля */
   pop(Math.max(120, Math.min(W - 120, x)), y - 46, R.name + "!", "#ffe9c8", 22);
   S.flash = 0.4; S.shake = 6;
   sfxServe();
+}
+function fxItem(it, hit){
+  LV.used[it.tier] = (LV.used[it.tier] || 0) + 1;
+  if (it.tier === IT_SHAKER){
+    S.flyers.push({ x: it.x, y: it.y, t: 0, icon: IT_SHAKER, to: SHAKER_AT });
+    ring(it.x, it.y, it.r, [230,245,255]);
+    noise(0.12, 0.12, 0, "highpass", 2600, 0.8); ping(1500, 0.4, 0.06, 0.02);
+    return;
+  }
+  shatter(it);
+  if (it.tier === IT_STAR){
+    var at = hit || it;
+    ring(at.x, at.y, at.r*1.3, [255,236,130]);
+    burst(at.x, at.y, "#ffe45c", 34, 320); burst(at.x, at.y, "#fff8c8", 16, 180);
+    S.flash = 0.35; S.shake = 5;
+    for (var i=0; i<6; i++) ping(1047*Math.pow(1.19, i), 0.35, 0.05, i*0.05);
+    return;
+  }
+  ring(it.x, it.y, CHILI_REACH*0.75, [255,120,40]);
+  burst(it.x, it.y, "#ff7a1c", 46, 430); burst(it.x, it.y, "#ffd24a", 26, 300); burst(it.x, it.y, "#ff2a12", 26, 220);
+  S.flash = 0.55; S.shake = 10;
+  noise(0.5, 0.2, 0, "lowpass", 900, 0.7); noise(0.7, 0.07, 0.08, "highpass", 4200, 0.6);      /* вспышка и шипение */
+  tone(120, 0.3, "sine", 0.12);
 }
 function fxCrack(f){
   burst(f.x, f.y, "#d8f4ff", f.ice ? 14 : 30, f.ice ? 180 : 280);
@@ -142,6 +215,7 @@ function sfxServe(){
   for (var i=0; i<4; i++) tone(f[i], 0.32, "triangle", 0.09, 0.04 + i*0.07);
   ping(2637, 0.5, 0.05, 0.3);
 }
+function sfxShake(){ for (var i=0; i<5; i++){ noise(0.07, 0.11, 0.5 + i*0.13, "highpass", 3000, 1); ping(2100 + (i%2)*500, 0.09, 0.03, 0.5 + i*0.13); } }
 function sfxIce(gone){
   noise(0.09, 0.2, 0, "highpass", 3200, 0.8);
   for (var i=0; i<(gone ? 7 : 3); i++) ping(3200 + Math.random()*3400, 0.12 + Math.random()*0.15, 0.035, i*0.03);
@@ -150,8 +224,9 @@ function sfxWin(){ var f = [523,659,784,1047]; for (var i=0; i<4; i++) tone(f[i]
 function sfxTap(){ ping(1600, 0.2, 0.05, 0); }
 
 /* ============== ПОДСКАЗКИ ==============
-   Показываются по очереди, пока игрок не сделает то, о чём речь.
-   На уже пройденном уровне их нет. */
+   Показывается первая из списка, у которой нет условия when или оно выполнено.
+   Пропадает, когда игрок сделал то, о чём речь (done). На пройденном уровне
+   подсказок нет. */
 var COARSE = typeof matchMedia === "function" && matchMedia("(pointer:coarse)").matches;
 function hasTier(t){ for (var i=0; i<S.gems.length; i++) if (S.gems[i].tier === t && !S.gems[i].ice) return true; return false; }
 var HINTS = {
@@ -163,10 +238,32 @@ var HINTS = {
   ],
   2: [{ t: "Две клубники сольются в лайм. Он нужен для лимонада", done: function(){ return hasTier(3) || LV.need[1].left < LV.need[1].total; } }],
   4: [{ t: "Теперь падают и лаймы. Из двух лаймов выйдет апельсин", done: function(){ return hasTier(4) || LV.need[1].left < LV.need[1].total; } }],
-  6: [{ t: "Лаймы во льду не работают. Лёд снимет слияние или коктейль вплотную к нему", done: function(){ return LV.thawed > 0; } }]
+  6: [{ t: "Лаймы во льду не работают. Лёд снимет слияние или коктейль вплотную к нему", done: function(){ return LV.thawed > 0; } }],
+  11: [
+    { t: "Карамбола — подарок, броска не стоит. Фрукт, которого она коснётся, станет на ступень крупнее",
+      when: function(){ return S.queue[0] === IT_STAR; }, done: function(){ return LV.used[IT_STAR] > 0; } },
+    { t: "Дракону нужен драгонфрукт. Он выходит из двух апельсинов", done: function(){ return hasTier(5) || S.drops > 8; } }
+  ],
+  14: [{ t: "Теперь падают и апельсины: до драгонфрукта один шаг", done: function(){ return S.drops > 5; } }],
+  16: [
+    { t: "Шейкер — подарок. Бросьте его куда угодно: следующий коктейль он смешает сам",
+      when: function(){ return S.queue[0] === IT_SHAKER; }, done: function(){ return LV.used[IT_SHAKER] > 0; } },
+    { t: "Шейкер ждёт, пока в кувшине окажутся все фрукты заказа. Касаться им не нужно",
+      when: function(){ return LV.shake > 0; }, done: function(){ return LV.mixed > 0; } },
+    { t: "В рецепте три фрукта. Хватит, чтобы один из них касался двух других", done: function(){ return LV.served > 0; } }
+  ],
+  21: [
+    { t: "Перец — подарок. Он растопит весь лёд рядом, а с остального снимет слой",
+      when: function(){ return S.queue[0] === IT_CHILI; }, done: function(){ return LV.used[IT_CHILI] > 0; } },
+    { t: "Этот лёд толще обычного: его нужно расколоть дважды", done: function(){ return LV.thawed > 0 || S.gems.some(function(g){ return g.ice === 1; }); } }
+  ],
+  23: [{ t: "Для «Солнечного пляжа» нужен ананас. Он выходит из двух драгонфруктов", done: function(){ return hasTier(6) || S.drops > 10; } }]
 };
+function curHint(){
+  for (var i=0; i<LV.hints.length; i++) if (!LV.hints[i].when || LV.hints[i].when()) return LV.hints[i];
+}
 function drawHint(){
-  var h = LV.hints[LV.hint];
+  var h = curHint();
   if (!h || PANEL || LV.won || LV.lost) return;
   ctx.save();
   ctx.font = "600 16px " + UI_FONT;
@@ -188,58 +285,6 @@ function wrapText(s, max){
   }
   out.push(cur);
   return out;
-}
-
-/* ============== ЛЁД ==============
-   Гранёный многоугольник, описанный вокруг тела фрукта: граней десять, каждая
-   касается тела. Фрукт внутри видно. Второй слой — толще и белее. */
-var ICE_SPR = {};
-function drawIce(g){
-  var key = g.tier + "x" + Math.min(2, g.ice);
-  var sp = ICE_SPR[key] || (ICE_SPR[key] = iceSprite(g.tier, Math.min(2, g.ice)));
-  ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(g.angle);
-  ctx.drawImage(sp.cv, -sp.b/2, -sp.b/2, sp.b, sp.b);
-  ctx.restore();
-}
-function iceSprite(tier, layers){
-  var sh = SHAPES[tier], N = 10, h = [], out = [], i, k;
-  for (i=0; i<N; i++){
-    var a = (i + 0.25)/N*6.2832, m = 0;
-    for (k=0; k<sh.c.length; k++) m = Math.max(m, sh.c[k][0]*Math.cos(a) + sh.c[k][1]*Math.sin(a) + sh.c[k][2]);
-    h.push([a, m + (layers > 1 ? 4 : 1)]);
-  }
-  for (i=0; i<N; i++){                    /* вершина — пересечение соседних граней */
-    var p = h[i], q = h[(i+1)%N], d = Math.sin(q[0] - p[0]);
-    out.push([(p[1]*Math.sin(q[0]) - q[1]*Math.sin(p[0]))/d, (q[1]*Math.cos(p[0]) - p[1]*Math.cos(q[0]))/d]);
-  }
-  function path(s){
-    ctx.beginPath();
-    for (var j=0; j<N; j++) ctx[j ? "lineTo" : "moveTo"](out[j][0]*s, out[j][1]*s);
-    ctx.closePath();
-  }
-  var box = (sh.R + 14)*2.2, IN = 0.74;
-  return { b: box, cv: spriteCanvas(box, function(){
-    path(1);
-    var g = ctx.createLinearGradient(-sh.hw, -sh.top, sh.hw, sh.bot);
-    g.addColorStop(0, "rgba(205,242,255," + (layers > 1 ? 0.82 : 0.62) + ")");
-    g.addColorStop(0.5, "rgba(98,194,250," + (layers > 1 ? 0.6 : 0.36) + ")");
-    g.addColorStop(1, "rgba(36,116,222," + (layers > 1 ? 0.78 : 0.62) + ")");
-    ctx.fillStyle = g; ctx.fill();
-    /* скосы: грани сверху слева светлые, снизу справа тёмные */
-    for (var j=0; j<N; j++){
-      var A = out[j], B = out[(j+1)%N], lit = -((A[0] + B[0])*0.6 + (A[1] + B[1])*0.8)/(2*sh.R);
-      ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.lineTo(B[0]*IN, B[1]*IN); ctx.lineTo(A[0]*IN, A[1]*IN);
-      ctx.closePath();
-      ctx.fillStyle = lit > 0 ? "rgba(255,255,255," + lit*0.5 + ")" : "rgba(20,70,130," + -lit*0.34 + ")";
-      ctx.fill();
-      ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 0.8;
-      ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(A[0]*IN, A[1]*IN); ctx.stroke();
-    }
-    path(IN); ctx.strokeStyle = "rgba(255,255,255,.45)"; ctx.lineWidth = 1; ctx.stroke();
-    path(1); ctx.strokeStyle = "rgba(240,252,255,.95)"; ctx.lineWidth = layers > 1 ? 2.6 : 1.8; ctx.stroke();
-    star4(-sh.hw*0.5, -sh.top*0.55, 7, 0.95);
-    star4(sh.hw*0.55, sh.bot*0.4, 4.5, 0.8);
-  }) };
 }
 
 /* ============== ЗАКАЗЫ НАД КУВШИНОМ ==============
@@ -275,7 +320,26 @@ function drawLevelHud(){
     fitText(R.name, cx, 45, cw - 8, "600 10.5px", left > 0 ? "rgba(255,230,190,.95)" : "rgba(190,240,170,.8)");
   }
   ctx.restore();
+  drawCharged();
   drawHint();
+}
+/* Заряженный шейкер висит справа от горлышка и ждёт фрукты заказа */
+var SHAKER_AT = { x: 428, y: 182 };
+function drawCharged(){
+  var n = LV.shake, busy = false, i;
+  for (i=0; i<S.flyers.length; i++){
+    var f = S.flyers[i];
+    if (f.icon === IT_SHAKER) n--;        /* ещё летит сюда */
+    if (f.wait) busy = true;              /* мешает: правила его уже потратили */
+  }
+  if (n <= 0 && !busy) return;
+  var x = SHAKER_AT.x, y = SHAKER_AT.y + Math.sin(S.time*2.6)*2, k = 1 + LV.shakeBump*0.5;
+  if (busy){ x += Math.sin(S.time*44)*4; y += Math.cos(S.time*37)*5; }
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(k, k);
+  drawFruit(IT_SHAKER, 0, 0, 26, busy ? Math.sin(S.time*40)*0.25 : Math.sin(S.time*2)*0.08, 1, itemGlow(IT_SHAKER));
+  if (n > 1) outlined("×" + n, 22, 24, 16, "#fff");
+  ctx.restore();
 }
 /* фрукты рецепта в ряд с плюсами между ними, от x вправо */
 var MIX_GAP = 9;
@@ -370,6 +434,7 @@ function drawUi(){
   ctx.textBaseline = "alphabetic";
   if (SCREEN === "menu") drawMenu();
   else if (SCREEN === "levels") drawLevels();
+  else if (SCREEN === "book") drawBook();
   else {
     ctx.fillStyle = PANEL === "intro" ? "rgba(14,6,2,.6)" : "rgba(14,6,2,.72)"; fillView();
     /* панель чуть вырастает при открытии */
@@ -393,9 +458,9 @@ function drawMenu(){
   outlined("Фруктовый", 240, y + 48, 38, "#ffe9a8");
   outlined("кувшин", 240, y + 92, 38, "#ffb3c8");
 
-  var n = nextLevel(), done = !!PROG[LEVELS_OPEN];
+  var n = nextLevel(), done = !!PROG[LEVELS.length];
   btn(70, bot - 176, 340, 70, "Путешествие",
-      (done ? "пройдено" : "уровень " + n) + " · " + starSum() + " из " + LEVELS_OPEN*3 + " звёзд", "main", tap(goLevels));
+      (done ? "пройдено" : "уровень " + n) + " · " + starSum() + " из " + LEVELS.length*3 + " звёзд", "main", tap(goLevels));
   btn(70, bot - 92, 340, 70, "Бесконечная игра",
       ENDLESS ? "продолжить: " + ENDLESS.score + " " + plural(ENDLESS.score, "очко", "очка", "очков")
               : best > 0 ? "рекорд: " + best : "на очки", "", tap(playEndless));
@@ -405,29 +470,80 @@ function drawMenu(){
   hit(b.x - 26, b.y - 26, 52, 52, function(){ muted = !muted; if (!muted) sfxTap(); });
 }
 
-function drawLevels(){
+/* шапка списка и книги: стрелка назад, заголовок, строка под ним.
+   Возвращает y, с которого начинается содержимое */
+function header(title, back){
+  var y = -OY + SAFE_TOP + 40;
   ctx.fillStyle = "rgba(14,6,2,.66)"; fillView();
-  /* стрелка назад */
-  var y = 122;                            /* строка заголовка */
-  ctx.beginPath(); ctx.arc(46, y, 21, 0, 6.283); ctx.fillStyle = "rgba(25,12,4,.7)"; ctx.fill();
-  ctx.strokeStyle = "rgba(255,210,150,.5)"; ctx.lineWidth = 1.4; ctx.stroke();
+  disc(44, y);
   ctx.strokeStyle = "#ffe0b0"; ctx.lineWidth = 3; ctx.lineCap = ctx.lineJoin = "round";
-  ctx.beginPath(); ctx.moveTo(51, y - 9); ctx.lineTo(41, y); ctx.lineTo(51, y + 9); ctx.stroke();
-  hit(16, y - 30, 60, 60, tap(goMenu), "back");
+  ctx.beginPath(); ctx.moveTo(49, y - 9); ctx.lineTo(39, y); ctx.lineTo(49, y + 9); ctx.stroke();
+  hit(14, y - 30, 60, 60, tap(back), "back");
+  text(title, 240, y + 4, "700 28px", "#fff");
+  return y + 44;
+}
+function disc(x, y){
+  ctx.beginPath(); ctx.arc(x, y, 22, 0, 6.283); ctx.fillStyle = "rgba(25,12,4,.7)"; ctx.fill();
+  ctx.strokeStyle = "rgba(255,210,150,.5)"; ctx.lineWidth = 1.4; ctx.stroke();
+}
+/* Пять остановок делят высоту экрана поровну: на 3:5 тесно, на вытянутом
+   телефоне просторно, прокрутки нет нигде */
+function drawLevels(){
+  var y = header("Солнечный остров", goMenu), hy = y - 44, bot = VH - OY - SAFE_BOT - 12;
+  star5(206, hy + 24, 9, true);
+  text(starSum() + " из " + LEVELS.length*3, 252, hy + 30, "700 16px", "#ffe9a8");
+  /* книга рецептов */
+  disc(W - 44, hy);
+  bookIcon(W - 44, hy);
+  hit(W - 74, hy - 30, 60, 60, tap(goBook));
 
-  text("Солнечный остров", 240, y + 2, "700 28px", "#fff");
-  star5(206, y + 27, 9, true);
-  text(starSum() + " из " + LEVELS_OPEN*3, 252, y + 33, "700 16px", "#ffe9a8");
-
-  y += 66;
-  var cur = nextLevel(), tw = 76, th = 92, gap = 10, x0 = (W - 5*tw - 4*gap)/2;
-  for (var s=0; s*STOP_LEN<LEVELS_OPEN; s++, y+=186){
-    panelBg(16, y, W - 32, 168);
-    text(STOPS[s], 240, y + 36, "700 19px", "#ffe9a8");
-    for (var i=0; i<STOP_LEN; i++) levelTile(s*STOP_LEN + i + 1, x0 + i*(tw + gap), y + 56, tw, th, cur);
+  var N = LEVELS.length/STOP_LEN, B = Math.min(180, (bot - y)/N), roomy = B > 160, hd = roomy ? 50 : 34;
+  var cur = nextLevel(), tw = 78, th = Math.min(100, B - 18 - hd), gap = 9, x0 = (W - 5*tw - 4*gap)/2;
+  y += (bot - y - B*N)/2;
+  for (var s=0; s<N; s++, y+=B){
+    panelBg(14, y, W - 28, B - 8);
+    text(STOPS[s], 240, y + (roomy ? 34 : 24), "700 " + (roomy ? 19 : 17) + "px", "#ffe9a8");
+    for (var i=0; i<STOP_LEN; i++) levelTile(s*STOP_LEN + i + 1, x0 + i*(tw + gap), y + hd, tw, th, cur);
   }
-  text("Дальше — " + STOPS[s], 240, y + 22, "600 16px", "rgba(255,225,180,.85)");
-  text("Уровни 11–25 откроются в следующем обновлении", 240, y + 45, "600 14px", "rgba(255,215,160,.6)");
+}
+function bookIcon(x, y){
+  ctx.save(); ctx.translate(x, y); ctx.lineJoin = "round";
+  ctx.fillStyle = "#ffd75e"; ctx.strokeStyle = "#7a4208"; ctx.lineWidth = 1.4;
+  for (var k=-1; k<=1; k+=2){
+    ctx.beginPath(); ctx.moveTo(0, -7); ctx.quadraticCurveTo(k*6, -11, k*12, -8); ctx.lineTo(k*12, 7);
+    ctx.quadraticCurveTo(k*6, 4, 0, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* Книга: рецепты острова в порядке появления. Закрытый — силуэт бокала и
+   уровень, на котором он встретится. */
+function drawBook(){
+  var y = header("Книга рецептов", goLevels), hy = y - 44, bot = VH - OY - SAFE_BOT - 10, i;
+  var known = BOOK_LIST.filter(function(b){ return BOOK[b[0]]; }).length;
+  text("открыто " + known + " из " + BOOK_LIST.length, 240, hy + 30, "600 15px", "#ffe9a8");
+  var rows = Math.ceil(BOOK_LIST.length/2), B = Math.min(124, (bot - y)/rows), h = B - 8, w = 222;
+  y += (bot - y - B*rows)/2;
+  for (i=0; i<BOOK_LIST.length; i++){
+    var id = BOOK_LIST[i][0], R = RECIPES[id], n = BOOK[id] || 0;
+    /* последний без пары — посередине */
+    var x = i === BOOK_LIST.length - 1 && i % 2 === 0 ? (W - w)/2 : i % 2 ? 244 : 14, cy = y + (i>>1)*B + h/2;
+    roundRect(x, cy - h/2, w, h, 14);
+    ctx.fillStyle = n ? "rgba(92,52,22,.94)" : "rgba(34,20,11,.85)"; ctx.fill();
+    ctx.strokeStyle = n ? "rgba(255,210,150,.4)" : "rgba(255,210,150,.16)"; ctx.lineWidth = 1.3; ctx.stroke();
+    if (!n){
+      ctx.save(); ctx.globalAlpha = 0.22; drawCocktail(x + 40, cy + 3, 21, ["#6b5a4c","#4a3c32"]); ctx.restore();
+      ctx.save(); ctx.translate(x + 142, 0);
+      text("?", 0, cy + 2, "700 26px", "rgba(255,220,170,.5)");
+      text("уровень " + BOOK_LIST[i][1], 0, cy + 24, "600 14px", "rgba(255,220,170,.6)");
+      ctx.restore();
+      continue;
+    }
+    drawCocktail(x + 40, cy + 3, 21, R.tint);
+    fitText(R.name, x + 144, cy - 18, w - 84, "700 15px", "#ffeccb");
+    drawMix(R.mix, x + 144 - mixWidth(R.mix, 28)/2, cy + 5, 28);
+    text("приготовлено " + n, x + 144, cy + 35, "600 12.5px", "rgba(255,220,170,.75)");
+  }
 }
 function levelTile(n, x, y, w, h, cur){
   var open = isOpen(n), p = PROG[n], now = n === cur && !p;
@@ -442,12 +558,12 @@ function levelTile(n, x, y, w, h, cur){
   ctx.strokeStyle = now ? "rgba(255,255,255," + (0.5 + 0.35*Math.sin(S.time*3)) + ")" : "rgba(255,210,150,.3)";
   ctx.lineWidth = now ? 2.4 : 1.2; ctx.stroke();
   if (open){
-    outlined(String(n), x + w/2, y + 46, 30, "#fff");
-    starRow(x + w/2, y + 71, 9, p ? p.s : 0);
+    outlined(String(n), x + w/2, y + h*0.52, 29, "#fff");
+    starRow(x + w/2, y + h*0.78, 9, p ? p.s : 0);
     hit(x, y, w, h, tap(function(){ playLevel(n); }), now ? "main" : "");
   } else {
-    lock(x + w/2, y + 36, 1.3);
-    text(String(n), x + w/2, y + 78, "700 15px", "rgba(255,220,170,.6)");
+    lock(x + w/2, y + h*0.38, 1.2);
+    text(String(n), x + w/2, y + h*0.86, "700 15px", "rgba(255,220,170,.6)");
   }
   ctx.restore();
 }
@@ -462,18 +578,50 @@ function orderRow(y, o, left){
   drawMix(R.mix, 140, y + 49, 30);
   outlined("×" + left, 384, y + 45, 27, "#fff");
 }
+/* предмет, который игрок видит впервые: что он делает */
+var ITEM_TEXT = {
+  star: "Фрукт, которого она коснётся, станет на ступень крупнее",
+  shaker: "Сам смешает следующий коктейль, даже если фрукты не касаются",
+  chili: "Растопит весь лёд рядом, а с остального снимет слой"
+};
+function itemRow(y, id){
+  roundRect(66, y, 348, 78, 14); ctx.fillStyle = "rgba(255,196,80,.13)"; ctx.fill();
+  ctx.strokeStyle = "rgba(255,214,110,.6)"; ctx.lineWidth = 1.5; ctx.stroke();
+  drawFruit(ITEMS[id].tier, 102, y + 39, 24, Math.sin(S.time*2)*0.1, 1, itemGlow(ITEMS[id].tier));
+  ctx.textAlign = "left"; ctx.fillStyle = "#ffe07a"; ctx.font = "700 17px " + UI_FONT;
+  ctx.fillText(ITEMS[id].name + " — подарок", 140, y + 25);
+  ctx.font = "600 14px " + UI_FONT; ctx.fillStyle = "#ffeccb";
+  wrapText(ITEM_TEXT[id], 264).forEach(function(l, i){ ctx.fillText(l, 140, y + 45 + i*18); });
+}
 /* за сколько бросков дают звёзды */
 function starRule(cx, y, stars, used){
   star5(cx - 36, y - 6, 8, true); star5(cx - 18, y - 6, 8, true); star5(cx, y - 6, 8, stars === 3);
   text("до " + used, cx + 34, y, "600 15px", "rgba(255,230,190,.9)");
 }
 function drawIntro(){
-  var d = LV.def, rows = LV.need.length, h = 282 + rows*78, y = 400 - h/2, i;
+  var d = LV.def, rows = LV.need.length, i, items = d.items || [], fresh = newItems(LV.n);
+  var old = items.filter(function(id){ return fresh.indexOf(id) < 0; });
+  var h = 282 + rows*78 + fresh.length*86 + (old.length ? 44 : 0), y = 400 - h/2;
   panelBg(44, y, 392, h);
   text("Уровень " + LV.n, 240, y + 46, "700 30px", "#fff");
   text(stopName(LV.n), 240, y + 70, "600 15px", "rgba(255,215,160,.8)");
-  for (i=0; i<rows; i++) orderRow(y + 88 + i*78, LV.need[i], LV.need[i].total);
+  for (i=0; i<rows; i++){
+    var o = LV.need[i], ry = y + 88 + i*78;
+    orderRow(ry, o, o.total);
+    if (LV.fresh[o.id]){                  /* рецепта ещё нет в книге */
+      roundRect(334, ry - 8, 88, 21, 10.5); ctx.fillStyle = "#ffd04a"; ctx.fill();
+      text("новый", 378, ry + 7, "700 13px", "#5a3110");
+    }
+  }
   y += 88 + rows*78;
+  for (i=0; i<fresh.length; i++, y+=86) itemRow(y, fresh[i]);
+  if (old.length){                        /* знакомые предметы — одной строкой */
+    ctx.font = "600 15px " + UI_FONT;
+    var s = "Подарки:", tw = ctx.measureText(s).width, x = 240 - (tw + old.length*40)/2;
+    text(s, x + tw/2, y + 24, "600 15px", "rgba(255,230,190,.9)");
+    for (i=0; i<old.length; i++) drawFruit(ITEMS[old[i]].tier, x + tw + 26 + i*40, y + 19, 15, 0, 1, 0);
+    y += 44;
+  }
   text(d.drops + " " + plural(d.drops, "бросок", "броска", "бросков"), 240, y + 24, "700 19px", "#ffe9a8");
   starRule(160, y + 54, 3, d.stars[0]); starRule(318, y + 54, 2, d.stars[1]);
   btn(110, y + 76, 260, 54, "Начать", "", "main", tap(function(){ openPanel(""); }));
@@ -489,9 +637,9 @@ function drawPause(){
   hit(0, 0, 0, 0, function(){ openPanel(""); }, "back");
 }
 function drawWin(){
-  var d = LV.def, last = LV.n >= LEVELS_OPEN, i;
+  var d = LV.def, last = LV.n >= LEVELS.length, i;
   panelBg(54, 196, 372, last ? 408 : 382);
-  text("Уровень " + LV.n + " пройден!", 240, 250, "700 28px", "#fff");
+  text(last ? "Остров пройден!" : "Уровень " + LV.n + " пройден!", 240, 250, "700 28px", "#fff");
   for (i=0; i<3; i++){
     var r = i === 1 ? 44 : 35, x = 240 + (i-1)*92, y = i === 1 ? 314 : 324;
     star5(x, y, r, false);
@@ -506,7 +654,7 @@ function drawWin(){
   text(goal ? "На " + (LV.stars + 1) + " звезды нужно уложиться в " + goal : LV.record ? "Новый личный рекорд!" : "Гости в восторге!",
        240, 423, "600 14px", goal ? "rgba(255,215,160,.75)" : "#9dffcf");
   btn(110, 446, 260, 56, last ? "К уровням" : "Дальше", "", "main", tap(last ? goLevels : function(){ playLevel(LV.n + 1); }));
-  if (last) text("Это пока последний уровень", 240, 530, "600 14px", "rgba(255,215,160,.75)");
+  if (last) text("Впереди остров Лагуна, но он ещё строится", 240, 530, "600 14px", "rgba(255,215,160,.75)");
   var by = last ? 544 : 516;
   text("Ещё раз", last ? 240 : 170, by + 29, "600 16px", "rgba(255,220,170,.85)");
   hit(last ? 170 : 100, by, 140, 46, tap(function(){ playLevel(LV.n, true); }));
