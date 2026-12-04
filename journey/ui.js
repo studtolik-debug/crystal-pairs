@@ -1,14 +1,15 @@
 /* Экраны «Путешествия»: меню, список уровней, книга рецептов, заказы над
-   кувшином, панели начала, паузы и итогов, подсказки и сохранённый прогресс.
+   кувшином, предметы с собой, панели начала, паузы и итогов, подсказки и
+   сохранённый прогресс.
 
    Рисуется на той же канве, что и игра, её же функциями. Кнопки объявляются
    прямо при рисовании (hit, btn): что нарисовано последним кадром, то и
-   нажимается. Правила уровней — в rules.js, данные — в levels.js, лёд и
-   предметы рисует art.js. */
+   нажимается. Правила уровней — в rules.js, данные — в levels.js, жизни и
+   монеты — в wallet.js, лёд и предметы рисует art.js. */
 "use strict";
 
 var SCREEN = "menu";                      /* menu | levels | book | play */
-var PANEL = "";                           /* поверх экрана: intro | pause | win | lose */
+var PANEL = "";                           /* поверх экрана: intro | pause | win | lose | wait (нет жизней) */
 var PANEL_T = 0;                          /* секунд с открытия панели */
 var PANEL_GUARD = 0.35;                   /* сразу после открытия палец, занятый игрой, не должен ничего нажать */
 var UI_FONT = "\"Trebuchet MS\", system-ui, sans-serif";
@@ -30,6 +31,7 @@ function loadProgress(){
     }
   } catch(e){}
   loadBook();
+  loadWallet(PROG);
 }
 function saveResult(n, stars, used){
   var p = PROG[n];
@@ -63,13 +65,10 @@ LEVELS.forEach(function(d, i){
     if (!BOOK_LIST.some(function(b){ return b[0] === q[0]; })) BOOK_LIST.push([q[0], i + 1]);
   });
 });
-/* предметы, которые на этом уровне встречаются впервые */
-function newItems(n){
-  return (LEVELS[n-1].items || []).filter(function(id){
-    for (var i=0; i<n-1; i++) if ((LEVELS[i].items || []).indexOf(id) >= 0) return false;
-    return true;
-  });
-}
+/* уровень, на котором предмет встречается впервые */
+var ITEM_FROM = {};
+LEVELS.forEach(function(d, i){ (d.items || []).forEach(function(id){ ITEM_FROM[id] = ITEM_FROM[id] || i + 1; }); });
+function newItems(n){ return (LEVELS[n-1].items || []).filter(function(id){ return ITEM_FROM[id] === n; }); }
 
 /* ============== ПЕРЕХОДЫ ============== */
 function uiStart(){ loadProgress(); goMenu(); }
@@ -103,24 +102,44 @@ function playEndless(){
 }
 function restartEndless(){ LV = null; reset(); openPanel(""); }
 /* again — повторная попытка: заказы игрок уже видел, сразу в игру */
+var WANT = 1;                             /* на какой уровень не хватило жизни */
 function playLevel(n, again){
-  levelStart(LEVELS[n-1]);
+  walletTick();
+  if (!WALLET.lives){
+    if (SCREEN !== "levels") goLevels();
+    WANT = n; openPanel("wait");
+    return;
+  }
+  levelStart(LEVELS[n-1], helpDrops(n));
+  LV.kit = kitFor(n);
   LV.n = n; LV.endT = 0; LV.rung = 0; LV.shakeBump = 0; LV.used = {}; LV.mixed = 0;
   LV.fresh = {};                          /* рецепты, которых ещё нет в книге: на панели начала у них пометка */
   LV.need.forEach(function(o){ LV.fresh[o.id] = !BOOK[o.id]; });
   LV.hints = PROG[n] ? [] : (HINTS[n] || []).slice();
   for (var i=0; i<LV.need.length; i++){ LV.need[i].at = { x: W/2, y: HUD.y }; LV.need[i].bump = 0; }
-  LV.onMerge = fxMerge; LV.onServe = fxServe; LV.onCrack = fxCrack; LV.onItem = fxItem;
+  LV.onMerge = fxMerge; LV.onServe = fxServe; LV.onCrack = fxCrack; LV.onItem = fxItem; LV.onTake = fxTake;
   SCREEN = "play"; openPanel(again === true ? "" : "intro");
 }
 function openPause(){
   if (LV && (LV.won || LV.lost)) return;
   openPanel("pause"); tone(520, 0.10, "sine", 0.07);
 }
+/* Бросить начатый уровень — то же, что проиграть. Закрытая игра проигрышем не
+   считается: телефон мог выгрузить её сам. */
+function giveUp(){ if (LV && LV.touched && !LV.won && !LV.lost) walletLose(LV.n); }
+/* «+5 бросков»: партия идёт дальше, жизнь и счёт неудач возвращаются */
+function buyExtra(){
+  if (!walletPay(ECON.extra)) return;
+  walletUndo(LV.n);
+  levelMore(ECON.extraDrops); LV.endT = 0;
+  openPanel(""); sfxCoin();
+  pop(CX, 330, "+" + ECON.extraDrops + " бросков", "#ffe07a", 26);
+}
 
 /* раз в кадр: ждём, пока долетит последний коктейль, и показываем итог */
 function uiTick(dt){
   PANEL_T += dt;
+  walletTick();
   if (!LV || SCREEN !== "play") return;
   var i;
   for (i=0; i<LV.need.length; i++) LV.need[i].bump = Math.max(0, LV.need[i].bump - dt);
@@ -136,6 +155,7 @@ function uiTick(dt){
       var f = [1047,1319,1568][LV.rung++];
       ping(f, 0.5, 0.09, 0); tone(f/2, 0.3, "triangle", 0.06);
     }
+    if (LV.pay && !LV.paid && PANEL_T > payT()){ LV.paid = true; sfxCoin(); }
     return;
   }
   if (PANEL || !(LV.won || LV.lost)) return;
@@ -143,9 +163,11 @@ function uiTick(dt){
   if (LV.won && !S.flyers.length && LV.endT > 0.9){
     LV.stars = S.drops <= LV.def.stars[0] ? 3 : S.drops <= LV.def.stars[1] ? 2 : 1;
     LV.record = !!PROG[LV.n] && S.drops < PROG[LV.n].b;
+    LV.pay = walletWin(LV.n, PROG[LV.n] ? PROG[LV.n].s : 0, LV.stars);
     saveResult(LV.n, LV.stars, S.drops);
     openPanel("win"); sfxWin();
   } else if (LV.lost && LV.endT > 0.5){
+    walletLose(LV.n);
     openPanel("lose"); sfxOver();
   }
 }
@@ -204,6 +226,11 @@ function fxItem(it, hit){
   noise(0.5, 0.2, 0, "lowpass", 900, 0.7); noise(0.7, 0.07, 0.08, "highpass", 4200, 0.6);      /* вспышка и шипение */
   tone(120, 0.3, "sine", 0.12);
 }
+/* брошен предмет с собой: только теперь он стоит монет */
+function fxTake(){
+  walletPay(ECON.item); sfxCoin();
+  pop(KIT_X + 22, KIT_Y - 44, "−" + ECON.item, "#ffe07a", 20);
+}
 function fxCrack(f){
   burst(f.x, f.y, "#d8f4ff", f.ice ? 14 : 30, f.ice ? 180 : 280);
   ring(f.x, f.y, SHAPES[f.tier].R, [200,240,255]);
@@ -221,6 +248,7 @@ function sfxIce(gone){
   for (var i=0; i<(gone ? 7 : 3); i++) ping(3200 + Math.random()*3400, 0.12 + Math.random()*0.15, 0.035, i*0.03);
 }
 function sfxWin(){ var f = [523,659,784,1047]; for (var i=0; i<4; i++) tone(f[i], 0.4, "triangle", 0.09, i*0.09); }
+function sfxCoin(){ ping(1976, 0.12, 0.07, 0); ping(2637, 0.4, 0.07, 0.07); }
 function sfxTap(){ ping(1600, 0.2, 0.05, 0); }
 
 /* ============== ПОДСКАЗКИ ==============
@@ -244,6 +272,8 @@ var HINTS = {
       when: function(){ return S.queue[0] === IT_STAR; }, done: function(){ return LV.used[IT_STAR] > 0; } },
     { t: "Дракону нужен драгонфрукт. Он выходит из двух апельсинов", done: function(){ return hasTier(5) || S.drops > 8; } }
   ],
+  12: [{ t: "Карамболу теперь можно взять за монеты: она слева от кувшина. Передумали — нажмите ещё раз",
+         when: function(){ return WALLET.coins >= ECON.item || LV.hand; }, done: function(){ return LV.gone.star || S.drops > 6; } }],
   14: [{ t: "Теперь падают и апельсины: до драгонфрукта один шаг", done: function(){ return S.drops > 5; } }],
   16: [
     { t: "Шейкер — подарок. Бросьте его куда угодно: следующий коктейль он смешает сам",
@@ -321,6 +351,7 @@ function drawLevelHud(){
   }
   ctx.restore();
   drawCharged();
+  drawKit();
   drawHint();
 }
 /* Заряженный шейкер висит справа от горлышка и ждёт фрукты заказа */
@@ -340,6 +371,48 @@ function drawCharged(){
   drawFruit(IT_SHAKER, 0, 0, 26, busy ? Math.sin(S.time*40)*0.25 : Math.sin(S.time*2)*0.08, 1, itemGlow(IT_SHAKER));
   if (n > 1) outlined("×" + n, 22, 24, 16, "#fff");
   ctx.restore();
+}
+/* Предметы с собой стоят слева от горлышка: нажал — предмет в руке вместо фрукта,
+   нажал ещё раз — вернулся. Монеты уходят при броске. Свои только те предметы,
+   с которыми игрок уже прошёл уровень; перец нужен лишь там, где есть лёд. */
+var KIT_X = 42, KIT_Y = 136, KIT_STEP = 70;
+function kitFor(n){
+  return Object.keys(ITEMS).filter(function(id){ return PROG[ITEM_FROM[id]] && (id !== "chili" || LEVELS[n-1].ice); });
+}
+/* почему предмет сейчас нельзя взять; пустая строка — можно */
+function kitBar(id){
+  if (id === "star" && !S.gems.some(function(g){ return g.tier <= FRUIT_TOP && !g.dead; })) return "Кувшин ещё пуст";
+  if (id === "chili" && !S.gems.some(function(g){ return g.ice; })) return "Льда больше нет";
+  return WALLET.coins < ECON.item ? "Не хватает монет" : "";
+}
+function drawKit(){
+  if (!LV.kit.length) return;
+  ctx.save();
+  ctx.textBaseline = "alphabetic";
+  pill(KIT_X - 32, KIT_Y - 42, "coin", String(WALLET.coins), -1);
+  for (var i=0; i<LV.kit.length; i++){
+    var id = LV.kit[i], y = KIT_Y + i*KIT_STEP, held = LV.hand === id, gone = LV.gone[id], off = !held && (gone || kitBar(id));
+    ctx.globalAlpha = off ? 0.5 : 1;
+    ctx.beginPath(); ctx.arc(KIT_X, y, 25, 0, 6.283);
+    ctx.fillStyle = held ? "rgba(190,110,20,.85)" : "rgba(25,12,4,.7)"; ctx.fill();
+    ctx.strokeStyle = held ? "#ffe07a" : "rgba(255,210,150,.5)"; ctx.lineWidth = held ? 3 : 1.4; ctx.stroke();
+    drawFruit(ITEMS[id].tier, KIT_X, y, 17, 0, 1, 0);
+    if (gone) tick(KIT_X, y + 34, 8);
+    else if (held) outlined("в руке", KIT_X, y + 40, 13, "#ffe9a8");
+    else { drawCoin(KIT_X - 12, y + 35, 7); outlined(String(ECON.item), KIT_X + 7, y + 40, 14, "#fff"); }
+  }
+  ctx.restore();
+}
+function tapKit(p){
+  for (var i=0; i<LV.kit.length; i++){
+    var y = KIT_Y + i*KIT_STEP, id = LV.kit[i];
+    if (Math.abs(p.x - KIT_X) > 36 || p.y < y - 30 || p.y > y + 40) continue;
+    var why = LV.gone[id] ? "Один раз за попытку" : LV.hand === id ? "" : kitBar(id);
+    if (why){ pop(KIT_X + 112, y, why, "#ffc9b0", 17); tone(220, 0.12, "sine", 0.07); }
+    else { levelTake(id); sfxTap(); }
+    return true;
+  }
+  return false;
 }
 /* фрукты рецепта в ряд с плюсами между ними, от x вправо */
 var MIX_GAP = 9;
@@ -393,12 +466,46 @@ function lock(x, y, s){
   ctx.restore();
 }
 
+/* плашка со значком: жизни или монеты. align: -1 — x это левый край, 0 — середина, 1 — правый край */
+function pill(x, y, icon, label, align){
+  ctx.font = "700 16px " + UI_FONT;
+  var tw = ctx.measureText(label).width, w = tw + 42;
+  x -= w*(align + 1)/2;
+  roundRect(x, y - 14, w, 28, 14); ctx.fillStyle = "rgba(25,12,4,.74)"; ctx.fill();
+  ctx.strokeStyle = "rgba(255,210,150,.35)"; ctx.lineWidth = 1.2; ctx.stroke();
+  if (icon === "coin") drawCoin(x + 17, y, 9.5); else drawHeart(x + 17, y, 9, WALLET.lives ? 1 : lifePart());
+  text(label, x + 30 + tw/2, y + 5.5, "700 16px", "#fff");
+  return w;
+}
+function livesPill(x, y, align){
+  return pill(x, y, "heart", WALLET.lives + (WALLET.lives < ECON.lives ? " · " + clockText(lifeWait(WALLET.lives + 1)) : ""), align);
+}
+/* какая часть следующей жизни уже вернулась */
+function lifePart(){ return WALLET.lives >= ECON.lives ? 0 : 1 - lifeWait(WALLET.lives + 1)/ECON.lifeMs; }
+/* 24:59, а от часа — 1 ч 52 мин */
+function clockText(ms){
+  var s = Math.ceil(ms/1000), m = Math.floor(s/60);
+  if (m >= 60) return Math.floor(m/60) + " ч " + (m % 60) + " мин";
+  return m + ":" + (s % 60 < 10 ? "0" : "") + s % 60;
+}
+/* Все жизни в ряд. drop — сердце, которое только что потрачено, сжимается на глазах */
+function heartRow(y, r, drop){
+  for (var i=0; i<ECON.lives; i++){
+    var x = 240 + (i - (ECON.lives - 1)/2)*r*2.9;
+    drawHeart(x, y, r, i < WALLET.lives ? 1 : i === WALLET.lives ? lifePart() : 0);
+    var t = drop && i === WALLET.lives ? Math.min(1, Math.max(0, (PANEL_T - 0.35)/0.45)) : 1;
+    if (t < 1){ ctx.save(); ctx.globalAlpha *= 1 - t; drawHeart(x, y + t*t*26, r*(1 + 0.25*Math.sin(t*3.14)), 1); ctx.restore(); }
+  }
+}
+
 /* Кнопки, нарисованные последним кадром. main — её же нажимает пробел и Enter,
    back — её же нажимает Escape */
 var HITS = [];
 function hit(x, y, w, h, fn, role){ HITS.push({ x:x, y:y, w:w, h:h, fn:fn, role:role || "" }); }
+/* без fn кнопка бледная и не нажимается */
 function btn(x, y, w, h, label, sub, role, fn){
-  var main = role === "main", hot = Math.sin(S.time*3)*0.5 + 0.5;
+  var main = role === "main", hot = Math.sin(S.time*3)*0.5 + 0.5, a = ctx.globalAlpha;
+  if (!fn){ ctx.globalAlpha = a*0.6; main = false; }
   ctx.save();
   ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 10; ctx.shadowOffsetY = 4;
   roundRect(x, y, w, h, Math.min(27, h/2));
@@ -411,7 +518,12 @@ function btn(x, y, w, h, label, sub, role, fn){
   ctx.lineWidth = main ? 2 : 1.4; ctx.stroke();
   text(label, x + w/2, y + h/2 + (sub ? -1 : 7), "700 19px", "#fff");
   if (sub) text(sub, x + w/2, y + h/2 + 19, "600 13px", main ? "rgba(255,244,224,.95)" : "rgba(255,225,180,.85)");
-  hit(x, y, w, h, fn, role);
+  ctx.globalAlpha = a;
+  if (fn) hit(x, y, w, h, fn, role);
+}
+function link(label, x, y, fn, role){
+  text(label, x, y, "600 16px", "rgba(255,220,170,.85)");
+  hit(x - 80, y - 29, 160, 46, tap(fn), role);
 }
 function uiPress(p){
   if (PANEL && PANEL_T < PANEL_GUARD) return;
@@ -435,7 +547,8 @@ function drawUi(){
   if (SCREEN === "menu") drawMenu();
   else if (SCREEN === "levels") drawLevels();
   else if (SCREEN === "book") drawBook();
-  else {
+  if (PANEL){
+    HITS = [];                            /* под панелью ничего не нажимается */
     ctx.fillStyle = PANEL === "intro" ? "rgba(14,6,2,.6)" : "rgba(14,6,2,.72)"; fillView();
     /* панель чуть вырастает при открытии */
     var e = 1 - Math.pow(1 - Math.min(1, PANEL_T/0.25), 3), k = 0.9 + 0.1*e;
@@ -444,6 +557,7 @@ function drawUi(){
     if (PANEL === "intro") drawIntro();
     else if (PANEL === "pause") drawPause();
     else if (PANEL === "win") drawWin();
+    else if (PANEL === "wait") drawWait();
     else drawLose();
   }
   ctx.restore();
@@ -465,6 +579,7 @@ function drawMenu(){
       ENDLESS ? "продолжить: " + ENDLESS.score + " " + plural(ENDLESS.score, "очко", "очка", "очков")
               : best > 0 ? "рекорд: " + best : "на очки", "", tap(playEndless));
 
+  pill(22 + livesPill(14, top + 28, -1), top + 28, "coin", String(WALLET.coins), -1);
   var b = { x: W - 34, y: top + 34, r: 19, u: 1.1 };
   drawSoundBtn(b);
   hit(b.x - 26, b.y - 26, 52, 52, function(){ muted = !muted; if (!muted) sfxTap(); });
@@ -490,8 +605,11 @@ function disc(x, y){
    телефоне просторно, прокрутки нет нигде */
 function drawLevels(){
   var y = header("Солнечный остров", goMenu), hy = y - 44, bot = VH - OY - SAFE_BOT - 12;
-  star5(206, hy + 24, 9, true);
-  text(starSum() + " из " + LEVELS.length*3, 252, hy + 30, "700 16px", "#ffe9a8");
+  livesPill(122, hy + 30, 0);
+  star5(206, hy + 29, 9, true);
+  text(starSum() + " из " + LEVELS.length*3, 252, hy + 35, "700 16px", "#ffe9a8");
+  pill(352, hy + 30, "coin", String(WALLET.coins), 0);
+  y += 8;
   /* книга рецептов */
   disc(W - 44, hy);
   bookIcon(W - 44, hy);
@@ -622,23 +740,24 @@ function drawIntro(){
     for (i=0; i<old.length; i++) drawFruit(ITEMS[old[i]].tier, x + tw + 26 + i*40, y + 19, 15, 0, 1, 0);
     y += 44;
   }
-  text(d.drops + " " + plural(d.drops, "бросок", "броска", "бросков"), 240, y + 24, "700 19px", "#ffe9a8");
+  var help = S.left - d.drops;
+  text(d.drops + " " + plural(d.drops, "бросок", "броска", "бросков") + (help ? " и " + help + " в подмогу" : ""), 240, y + 24, "700 19px", "#ffe9a8");
   starRule(160, y + 54, 3, d.stars[0]); starRule(318, y + 54, 2, d.stars[1]);
   btn(110, y + 76, 260, 54, "Начать", "", "main", tap(function(){ openPanel(""); }));
-  text("К уровням", 240, y + 163, "600 16px", "rgba(255,220,170,.85)");
-  hit(160, y + 138, 160, 42, tap(goLevels), "back");
+  link("К уровням", 240, y + 163, goLevels, "back");
 }
 function drawPause(){
   panelBg(70, 246, 340, 308);
   text(LV ? "Уровень " + LV.n : "Пауза", 240, 300, "700 30px", "#fff");
   btn(110, 326, 260, 56, "Продолжить", "", "main", tap(function(){ openPanel(""); }));
-  btn(110, 396, 260, 56, "Начать заново", "", "", tap(LV ? function(){ playLevel(LV.n, true); } : restartEndless));
-  btn(110, 466, 260, 56, LV ? "К уровням" : "В меню", "", "", tap(LV ? goLevels : goMenu));
+  var cost = LV && LV.touched ? "минус жизнь" : "";
+  btn(110, 396, 260, 56, "Начать заново", cost, "", tap(LV ? function(){ giveUp(); playLevel(LV.n, true); } : restartEndless));
+  btn(110, 466, 260, 56, LV ? "К уровням" : "В меню", cost, "", tap(LV ? function(){ giveUp(); goLevels(); } : goMenu));
   hit(0, 0, 0, 0, function(){ openPanel(""); }, "back");
 }
 function drawWin(){
   var d = LV.def, last = LV.n >= LEVELS.length, i;
-  panelBg(54, 196, 372, last ? 408 : 382);
+  panelBg(54, 196, 372, (last ? 408 : 382) + (LV.pay ? 36 : 0));
   text(last ? "Остров пройден!" : "Уровень " + LV.n + " пройден!", 240, 250, "700 28px", "#fff");
   for (i=0; i<3; i++){
     var r = i === 1 ? 44 : 35, x = 240 + (i-1)*92, y = i === 1 ? 314 : 324;
@@ -653,24 +772,62 @@ function drawWin(){
   var goal = LV.stars < 3 ? d.stars[LV.stars === 2 ? 0 : 1] : 0;
   text(goal ? "На " + (LV.stars + 1) + " звезды нужно уложиться в " + goal : LV.record ? "Новый личный рекорд!" : "Гости в восторге!",
        240, 423, "600 14px", goal ? "rgba(255,215,160,.75)" : "#9dffcf");
-  btn(110, 446, 260, 56, last ? "К уровням" : "Дальше", "", "main", tap(last ? goLevels : function(){ playLevel(LV.n + 1); }));
-  if (last) text("Впереди остров Лагуна, но он ещё строится", 240, 530, "600 14px", "rgba(255,215,160,.75)");
-  var by = last ? 544 : 516;
-  text("Ещё раз", last ? 240 : 170, by + 29, "600 16px", "rgba(255,220,170,.85)");
-  hit(last ? 170 : 100, by, 140, 46, tap(function(){ playLevel(LV.n, true); }));
-  if (!last){
-    text("К уровням", 310, by + 29, "600 16px", "rgba(255,220,170,.85)");
+  var y = 446, t2 = Math.min(1, Math.max(0, (PANEL_T - payT())/0.25));
+  if (LV.pay){
+    ctx.save();
+    ctx.globalAlpha *= t2; ctx.translate(240, y + 9); ctx.scale(0.7 + 0.3*t2, 0.7 + 0.3*t2);
+    drawCoin(-82, 0, 13);
+    outlined("+" + LV.pay, -44, 8, 23, "#ffe07a");
+    text("всего " + WALLET.coins, 46, 6, "600 16px", "rgba(255,230,190,.9)");
+    ctx.restore();
+    y += 36;
   }
-  hit(last ? 0 : 240, by, last ? 0 : 140, 46, tap(goLevels), "back");
+  btn(110, y, 260, 56, last ? "К уровням" : "Дальше", "", "main", tap(last ? goLevels : function(){ playLevel(LV.n + 1); }));
+  if (last) text("Впереди остров Лагуна, но он ещё строится", 240, y + 84, "600 14px", "rgba(255,215,160,.75)");
+  y += last ? 127 : 99;
+  link("Ещё раз", last ? 240 : 170, y, function(){ playLevel(LV.n, true); });
+  if (last) hit(0, 0, 0, 0, tap(goLevels), "back");
+  else link("К уровням", 310, y, goLevels, "back");
 }
+/* монеты появляются после звёзд */
+function payT(){ return 0.55 + LV.stars*0.3; }
 function drawLose(){
-  var rest = LV.need.filter(function(o){ return o.left > 0; }), h = 232 + rest.length*78, y = 400 - h/2, i;
+  var rest = LV.need.filter(function(o){ return o.left > 0; }), help = helpDrops(LV.n), more = LV.lost === "drops", i;
+  var h = 260 + rest.length*78 + (help ? 26 : 0) + (more ? 66 : 0), y = 400 - h/2, lives = WALLET.lives;
   panelBg(44, y, 392, h);
-  text(LV.lost === "overflow" ? "Кувшин переполнен" : "Броски кончились", 240, y + 50, "700 28px", "#fff");
-  text("Гости не дождались:", 240, y + 78, "600 15px", "rgba(255,215,160,.8)");
-  for (i=0; i<rest.length; i++) orderRow(y + 94 + i*78, rest[i], rest[i].left);
-  y += 94 + rest.length*78;
-  btn(110, y + 14, 260, 56, "Ещё раз", "", "main", tap(function(){ playLevel(LV.n, true); }));
-  text("К уровням", 240, y + 109, "600 16px", "rgba(255,220,170,.85)");
-  hit(160, y + 82, 160, 46, tap(goLevels), "back");
+  text(LV.lost === "overflow" ? "Кувшин переполнен" : "Броски кончились", 240, y + 46, "700 28px", "#fff");
+  text("Гости не дождались:", 240, y + 72, "600 15px", "rgba(255,215,160,.8)");
+  for (i=0; i<rest.length; i++) orderRow(y + 84 + i*78, rest[i], rest[i].left);
+  y += 84 + rest.length*78;
+  heartRow(y + 18, 13, true);
+  text(lives >= ECON.lives ? "Все жизни снова с вами" : (lives ? "Новая жизнь через " : "Жизни кончились, новая через ") + clockText(lifeWait(lives + 1)),
+       240, y + 52, "600 15px", "rgba(255,215,160,.9)");
+  y += 62;
+  if (help){
+    text("Подмога: теперь на " + help + " " + plural(help, "бросок", "броска", "бросков") + " больше", 240, y + 14, "700 15px", "#9dffcf");
+    y += 26;
+  }
+  if (more){
+    var rich = WALLET.coins >= ECON.extra;
+    btn(110, y + 4, 260, 56, "+" + ECON.extraDrops + " бросков, доиграть", ECON.extra + " монет, у вас " + WALLET.coins, "", rich ? tap(buyExtra) : null);
+    y += 66;
+  }
+  btn(110, y + 4, 260, 56, "Ещё раз", lives ? "" : "когда вернётся жизнь", "main", lives ? tap(function(){ playLevel(LV.n, true); }) : null);
+  link("К уровням", lives ? 240 : 150, y + 94, goLevels, "back");
+  if (!lives) link("Бесконечная игра", 310, y + 94, playEndless);
+}
+/* Жизней нет, а игрок выбрал уровень. Бесконечная игра жизней не требует. */
+function drawWait(){
+  var ok = WALLET.lives > 0;
+  panelBg(54, 236, 372, 328);
+  text(ok ? "Жизнь вернулась!" : "Жизни кончились", 240, 288, "700 28px", "#fff");
+  heartRow(332, 16);
+  if (ok) text("Можно играть", 240, 396, "700 20px", "#9dffcf");
+  else {
+    text("Новая через " + clockText(lifeWait(1)), 240, 390, "700 20px", "#ffe9a8");
+    text("Все пять через " + clockText(lifeWait(ECON.lives)), 240, 414, "600 15px", "rgba(255,215,160,.8)");
+  }
+  if (ok) btn(110, 432, 260, 60, "Уровень " + WANT, "", "main", tap(function(){ playLevel(WANT); }));
+  else btn(110, 432, 260, 60, "Бесконечная игра", "жизни не нужны", "main", tap(playEndless));
+  link("К уровням", 240, 530, function(){ openPanel(""); }, "back");
 }

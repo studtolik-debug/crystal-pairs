@@ -36,7 +36,7 @@ module.exports = function sandbox() {
   };
   const read = f => fs.readFileSync(path.join(ROOT, f), "utf8").replace(/\r/g, "");
   const game = [...read("index.html").matchAll(/<script>([\s\S]*?)<\/script>/g)].pop()[1];
-  const src = ["levels", "rules", "art", "ui"].map(f => read("journey/" + f + ".js")).join("\n") + "\n" + game + `
+  const src = ["levels", "wallet", "rules", "art", "ui"].map(f => read("journey/" + f + ".js")).join("\n") + "\n" + game + `
     shatter = burst = pop = ring = clink = sfxDrop = sfxShatter = sfxMelon = function(){};
     return { ${OUT.join(", ")}, get S(){ return S; }, get LV(){ return LV; } };`;
   const G = new Function(...Object.keys(env), src)(...Object.values(env));

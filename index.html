@@ -35,6 +35,7 @@
 <!-- «Путешествие»: рецепты и уровни, правила, экраны. Подключаются до игры:
      сверху у них только данные, функции игры они зовут уже на ходу. -->
 <script src="journey/levels.js"></script>
+<script src="journey/wallet.js"></script>
 <script src="journey/rules.js"></script>
 <script src="journey/art.js"></script>
 <script src="journey/ui.js"></script>
@@ -478,7 +479,7 @@ function dropX(tier){
 function fire(){
   if (!canDrop() || S.cool > 0) return;
   var tier = S.queue.shift();
-  S.queue.push(pick());
+  if (S.queue.length < 2) S.queue.push(pick());   /* предмет с собой лежал поверх очереди */
   var g = makeFruit(tier, dropX(tier), hoverY(tier));
   g.vy = 40;
   g.angle = Math.sin(S.time*2.2)*0.12;
@@ -487,6 +488,7 @@ function fire(){
   S.gems.push(g);
   if (!LV || tier <= FRUIT_TOP){ S.drops++; S.left--; }   /* супер-предмет — подарок, броска не стоит */
   S.cool = DROP_CD;
+  if (LV) levelFired();
   sfxDrop();
 }
 
@@ -2589,6 +2591,7 @@ cv.addEventListener("pointerdown", function(e){
     else if (inBox(p, BTN2)) goMenu();
     return;
   }
+  if (LV && tapKit(p)) return;                    /* предметы с собой слева от кувшина */
   S.aimX = p.x;
   if (e.pointerType === "touch") aiming = true;   /* бросок произойдёт на отпускании */
   else fire();
@@ -2605,7 +2608,7 @@ window.addEventListener("keydown", function(e){
   if (e.code === "ArrowLeft" || e.code === "KeyA"){ e.preventDefault(); keyDir = -1; }
   if (e.code === "ArrowRight" || e.code === "KeyD"){ e.preventDefault(); keyDir = 1; }
   if (e.code === "ArrowDown" || e.code === "KeyS"){ e.preventDefault(); fire(); }
-  if (e.code === "KeyR"){ if (LV) playLevel(LV.n, true); else reset(); }
+  if (e.code === "KeyR"){ if (LV) openPause(); else reset(); }   /* на уровне перезапуск стоит жизни — пусть игрок решит */
   if (e.code === "KeyT" && !LV) showRecords = true;
 });
 window.addEventListener("keyup", function(e){

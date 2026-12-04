@@ -6,7 +6,7 @@
    pose, gapBetween, topOf, landingY, physics. Игра сама спрашивает правила:
    если идёт уровень (LV не пустой), physics() зовёт levelPass(), pick() —
    levelPick(), а frame() — levelCheck(). Эффекты и звуки экран вешает на
-   LV.onMerge, LV.onServe, LV.onCrack и LV.onItem. */
+   LV.onMerge, LV.onServe, LV.onCrack, LV.onItem и LV.onTake. */
 "use strict";
 
 /* Супер-предметы — обычные тела кувшина со своими номерами после арбуза */
@@ -42,7 +42,6 @@ function installItems(){
 function levelPick(){
   var d = LV.def;
   LV.picked++;
-  if (LV.boost.length) return ITEMS[LV.boost.shift()].tier;
   if (d.items && LV.picked % d.every === 0)
     return ITEMS[d.items[(LV.picked/d.every - 1) % d.items.length]].tier;
   if (!LV.bag.length){
@@ -60,12 +59,29 @@ function levelCanDrop(){ return !LV.won && !LV.lost && (S.left > 0 || S.queue[0]
 /* дойдёт ли очередь до следующего фрукта */
 function levelHasNext(){ return S.queue[1] > FRUIT_TOP || S.left > (S.queue[0] > FRUIT_TOP ? 0 : 1); }
 
-/* boost — предметы, взятые с собой за монеты: они падают первыми */
-function levelStart(def, boost){
-  LV = { def: def, bag: [], picked: 0, boost: (boost || []).slice(), need: [], served: 0,
-         won: false, lost: "", quiet: 0, thawed: 0, shake: 0 };
+/* Предмет с собой: игрок берёт его в руку вместо фрукта, когда сам решит.
+   Повторный вызов кладёт обратно. За попытку — по одному каждого вида. */
+function levelTake(id){
+  if (LV.won || LV.lost || LV.gone[id]) return;
+  var had = LV.hand;
+  if (had){ S.queue.shift(); LV.hand = ""; }
+  if (had !== id){ S.queue.unshift(ITEMS[id].tier); LV.hand = id; }
+}
+/* зовёт fire(): брошено то, что было в руке */
+function levelFired(){
+  var id = LV.hand;
+  LV.touched = true;
+  if (!id) return;
+  LV.hand = ""; LV.gone[id] = true;
+  if (LV.onTake) LV.onTake(id);
+}
+
+/* help — броски сверх запаса уровня: подмога после неудач */
+function levelStart(def, help){
+  LV = { def: def, bag: [], picked: 0, need: [], served: 0, won: false, lost: "", quiet: 0, thawed: 0, shake: 0,
+         hand: "", gone: {}, touched: false };
   reset();
-  S.left = def.drops;
+  S.left = def.drops + (help || 0);
   for (var i=0; i<def.orders.length; i++){
     var o = def.orders[i];
     LV.need.push({ id: o[0], mix: RECIPES[o[0]].mix, left: o[1], total: o[1] });
@@ -214,6 +230,12 @@ function useItem(it, hit){
     return;
   }
   LV.shake++;                             /* шейкер: сработает в recipePass */
+}
+
+/* «+5 бросков»: та же партия идёт дальше */
+function levelMore(drops){
+  LV.lost = ""; LV.quiet = 0;
+  S.endWait = 0; S.left += drops;
 }
 
 /* ---- конец уровня ----

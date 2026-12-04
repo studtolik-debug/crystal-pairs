@@ -1,0 +1,97 @@
+/* Кошелёк «Путешествия»: жизни, монеты и подмога.
+
+   Здесь нет ни рисования, ни звука, а время берётся только из Date.now().
+   Поэтому tools/economy.js гоняет этот же файл со своими часами и проверяет,
+   что застрять навсегда нельзя. Цены и награды меняются только здесь. */
+"use strict";
+
+var ECON = {
+  lives: 5, lifeMs: 25*60000,             /* запас и время на одну жизнь */
+  start: 50,                              /* монет новичку */
+  win: [5, 10, 25],                       /* первая победа: обычный уровень, трудный, последний на остановке */
+  star: 2,                                /* каждая новая звезда */
+  item: 40,                               /* предмет с собой */
+  extra: 60, extraDrops: 5,               /* «+5 бросков» после проигрыша */
+  helpFrom: 3, helpMax: 4                 /* после трёх неудач подряд +1 бросок, потом ещё по одному */
+};
+
+/* at — когда начала возвращаться следующая жизнь; fails — неудачи подряд по уровням */
+var WALLET_KEY = "fruitJugWallet";
+var WALLET = { coins: ECON.start, lives: ECON.lives, at: 0, fails: {} };
+
+function whole(v, lo, hi, def){ return typeof v === "number" && isFinite(v) ? Math.max(lo, Math.min(hi, Math.floor(v))) : def; }
+function saveWallet(){ storeSet(WALLET_KEY, JSON.stringify(WALLET)); }
+/* prog — пройденные уровни { n: { s: звёзды } } */
+function loadWallet(prog){
+  var o = null, n;
+  try { o = JSON.parse(storeGet(WALLET_KEY) || "null"); } catch(e){}
+  WALLET = { coins: ECON.start, lives: ECON.lives, at: Date.now(), fails: {} };
+  if (o && typeof o === "object"){
+    WALLET.coins = whole(o.coins, 0, 1e6, ECON.start);
+    WALLET.lives = whole(o.lives, 0, ECON.lives, ECON.lives);
+    WALLET.at = whole(o.at, 0, Infinity, WALLET.at);
+    for (n=1; n<=LEVELS.length; n++) if (o.fails && o.fails[n] > 0) WALLET.fails[n] = whole(o.fails[n], 1, 999, 1);
+  } else {
+    /* уровни, пройденные до появления монет, оплачиваем задним числом */
+    for (n in prog) WALLET.coins += winCoins(+n, 0, prog[n].s);
+  }
+  walletTick();
+  saveWallet();                           /* если запись чинили, отсчёт жизни не должен начинаться заново при каждом запуске */
+}
+
+/* ---- жизни ----
+   Таймера нет: помним момент, с которого возвращается жизнь, и считаем по часам.
+   Так жизни копятся и при закрытой игре. */
+function walletTick(){
+  var w = WALLET, t = Date.now();
+  if (w.lives >= ECON.lives) return;
+  if (w.at > t){ w.at = t; saveWallet(); return; }        /* часы перевели назад: ждать не дольше одной жизни */
+  var n = Math.floor((t - w.at)/ECON.lifeMs);
+  if (n < 1) return;
+  w.lives = Math.min(ECON.lives, w.lives + n); w.at += n*ECON.lifeMs;
+  saveWallet();
+}
+/* сколько ждать, пока жизней станет n; 0 — уже есть */
+function lifeWait(n){
+  walletTick();
+  return WALLET.lives >= n ? 0 : WALLET.at + (n - WALLET.lives)*ECON.lifeMs - Date.now();
+}
+function walletLose(n){
+  walletTick();
+  if (WALLET.lives >= ECON.lives) WALLET.at = Date.now(); /* запас был полон: отсчёт начинается сейчас */
+  WALLET.lives = Math.max(0, WALLET.lives - 1);
+  WALLET.fails[n] = (WALLET.fails[n] || 0) + 1;
+  saveWallet();
+}
+/* попытка продолжается: проигрыша не было */
+function walletUndo(n){
+  walletTick();
+  WALLET.lives = Math.min(ECON.lives, WALLET.lives + 1);
+  if (--WALLET.fails[n] < 1) delete WALLET.fails[n];
+  saveWallet();
+}
+/* сколько бросков добавить к запасу уровня */
+function helpDrops(n){
+  var f = WALLET.fails[n] || 0;
+  return f < ECON.helpFrom ? 0 : Math.min(ECON.helpMax, f - ECON.helpFrom + 1);
+}
+
+/* ---- монеты ---- */
+function winCoins(n, was, stars){
+  var kind = n % STOP_LEN === 0 ? 2 : LEVELS[n-1].pass <= 0.65 ? 1 : 0;
+  return (was ? 0 : ECON.win[kind]) + ECON.star*Math.max(0, stars - was);
+}
+/* победа: сколько монет дали. was — звёзд на этом уровне было раньше */
+function walletWin(n, was, stars){
+  var c = winCoins(n, was, stars);
+  WALLET.coins += c;
+  delete WALLET.fails[n];
+  saveWallet();
+  return c;
+}
+function walletPay(price){
+  if (WALLET.coins < price) return false;
+  WALLET.coins -= price;
+  saveWallet();
+  return true;
+}

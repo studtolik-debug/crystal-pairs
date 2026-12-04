@@ -7,6 +7,7 @@ const path = require("path");
 const FILES = [
   "index.html",
   "journey/levels.js",
+  "journey/wallet.js",
   "journey/rules.js",
   "journey/art.js",
   "journey/ui.js",

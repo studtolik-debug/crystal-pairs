@@ -1,4 +1,4 @@
-/* Рисунки «Путешествия», сделанные кодом: лёд и три супер-предмета.
+/* Рисунки «Путешествия», сделанные кодом: лёд, три супер-предмета, сердце и монета.
    Предметы печёт в спрайты buildSprites, как ящик. Когда появятся картинки,
    они встанут на место drawItem, остальное не изменится. */
 "use strict";
@@ -170,5 +170,53 @@ function drawChili(r){
   poly(r, [-0.98,-0.42, -0.94,-0.84, -0.56,-0.98, -0.2,-0.82, -0.34,-0.6, -0.5,-0.7, -0.62,-0.44, -0.76,-0.62]);
   ctx.fillStyle = "#57b336"; ctx.fill(); ctx.strokeStyle = "#256416"; ctx.lineWidth = 1.2; ctx.stroke();
   star4(-0.16*r, -0.38*r, r*0.3, 0.95); star4(0.5*r, 0.44*r, r*0.17, 0.8);
+  ctx.restore();
+}
+
+/* ============== СЕРДЦЕ И МОНЕТА ============== */
+/* full — насколько сердце полное, 0..1: так видно, сколько осталось ждать жизнь */
+function drawHeart(x, y, r, full){
+  function path(){
+    ctx.beginPath(); ctx.moveTo(0, r*0.98);
+    ctx.bezierCurveTo(-r*0.45, r*0.6, -r*1.12, r*0.15, -r*1.12, -r*0.36);
+    ctx.bezierCurveTo(-r*1.12, -r*0.78, -r*0.8, -r*0.98, -r*0.54, -r*0.98);
+    ctx.bezierCurveTo(-r*0.28, -r*0.98, -r*0.08, -r*0.84, 0, -r*0.58);
+    ctx.bezierCurveTo(r*0.08, -r*0.84, r*0.28, -r*0.98, r*0.54, -r*0.98);
+    ctx.bezierCurveTo(r*0.8, -r*0.98, r*1.12, -r*0.78, r*1.12, -r*0.36);
+    ctx.bezierCurveTo(r*1.12, r*0.15, r*0.45, r*0.6, 0, r*0.98);
+    ctx.closePath();
+  }
+  ctx.save(); ctx.translate(x, y); ctx.lineJoin = "round";
+  path(); ctx.fillStyle = "rgba(0,0,0,.38)"; ctx.fill();
+  if (full > 0){
+    ctx.save();
+    ctx.beginPath(); ctx.rect(-r*1.3, r - 2*r*full, r*2.6, 2*r*full + 2); ctx.clip();
+    path();
+    var g = ctx.createLinearGradient(0, -r, 0, r);
+    g.addColorStop(0, "#ff7a86"); g.addColorStop(0.5, "#ee2c46"); g.addColorStop(1, "#a80c2c");
+    ctx.fillStyle = g; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-r*0.52, -r*0.5, r*0.26, r*0.17, -0.6, 0, 6.283);
+    ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.fill();
+    ctx.restore();
+  }
+  path(); ctx.lineWidth = Math.max(1, r*0.12);
+  ctx.strokeStyle = full >= 1 ? "#6e0620" : "rgba(255,170,170,.4)"; ctx.stroke();
+  ctx.restore();
+}
+/* монета с долькой апельсина */
+function drawCoin(x, y, r){
+  ctx.save(); ctx.translate(x, y);
+  var g = ctx.createLinearGradient(-r, -r, r, r);
+  g.addColorStop(0, "#fff3ae"); g.addColorStop(0.5, "#ffc933"); g.addColorStop(1, "#c97c0a");
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.283); ctx.fillStyle = g; ctx.fill();
+  ctx.lineWidth = Math.max(1, r*0.13); ctx.strokeStyle = "#8a4d05"; ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, 0, r*0.64, 0, 6.283); ctx.fillStyle = "#f08a12"; ctx.fill();
+  ctx.strokeStyle = "#ffe99a"; ctx.lineWidth = r*0.12; ctx.stroke();
+  ctx.beginPath();
+  for (var i=0; i<3; i++){
+    var a = 0.5 + i*Math.PI/3, c = Math.cos(a)*r*0.6, s = Math.sin(a)*r*0.6;
+    ctx.moveTo(-c, -s); ctx.lineTo(c, s);
+  }
+  ctx.stroke();
   ctx.restore();
 }

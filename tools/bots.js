@@ -3,6 +3,7 @@
 // и выбирает лучшее — с ошибкой в оценке, промахом руки и бросками невпопад.
 const BOTS = {
   //            бросок невпопад | промах, ед. | ошибка оценки | видит лёд | видит цепочки | пауза, с
+  blind:  { slip: 1, aim: 0, noise: 0, wait: 1.1 },      // не глядя: по нему видно, сколько на уровне решает случай
   novice: { slip: 0.35, aim: 16, noise: 7.0, ice: 0.2, chain: 0.0, wait: 1.1 },
   middle: { slip: 0.12, aim: 9,  noise: 3.0, ice: 0.7, chain: 0.6, wait: 1.1 },
   /* мастер прокручивает каждый вариант броска на настоящей физике */
@@ -115,14 +116,14 @@ function save(G) {
   const S = G.S, LV = G.LV;
   return { gems: S.gems.map(g => Object.assign({}, g, { wc: g.wc.slice() })), queue: S.queue.slice(),
     s: [S.left, S.drops, S.merges, S.danger, S.endWait, S.cool, S.aimX, S.time], need: LV.need.map(n => n.left),
-    bag: LV.bag.slice(), boost: LV.boost.slice(), l: [LV.picked, LV.served, LV.won, LV.lost, LV.quiet, LV.thawed, LV.shake] };
+    bag: LV.bag.slice(), l: [LV.picked, LV.served, LV.won, LV.lost, LV.quiet, LV.thawed, LV.shake] };
 }
 function load(G, m) {
   const S = G.S, LV = G.LV;
   S.gems = m.gems.map(g => Object.assign({}, g, { wc: g.wc.slice() })); S.queue = m.queue.slice();
   [S.left, S.drops, S.merges, S.danger, S.endWait, S.cool, S.aimX, S.time] = m.s;
   LV.need.forEach((n, i) => { n.left = m.need[i]; });
-  LV.bag = m.bag.slice(); LV.boost = m.boost.slice();
+  LV.bag = m.bag.slice();
   [LV.picked, LV.served, LV.won, LV.lost, LV.quiet, LV.thawed, LV.shake] = m.l;
 }
 function thinkX(G, b, lim) {
@@ -142,10 +143,10 @@ function thinkX(G, b, lim) {
 /* Одна попытка. Бросков даём с запасом (cap): сколько их понадобилось, столько
    и вернём. Потом любой лимит N проверяется без новых прогонов: прошёл — если
    понадобилось не больше N. Infinity — кувшин переполнился или не хватило cap. */
-function play(G, def, bot, seed, cap, boost) {
+function play(G, def, bot, seed, cap) {
   const b = BOTS[bot];
   G.seed(seed);
-  G.levelStart(Object.assign({}, def, { drops: cap }), boost);
+  G.levelStart(Object.assign({}, def, { drops: cap }));
   const S = G.S, LV = G.LV;
   let used = 0;
   while (!LV.won && !LV.lost) {

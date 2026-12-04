@@ -24,7 +24,7 @@ if (!isMainThread) {
     if (!job) process.exit(0);
     const out = [];
     for (let i = 0; i < job.n; i++)
-      out.push(play(G, G.LEVELS[job.level], job.bot, job.seed + i, job.cap, job.boost));
+      out.push(play(G, G.LEVELS[job.level], job.bot, job.seed + i, job.cap));
     parentPort.postMessage({ job, out });
   });
   return;
@@ -59,7 +59,7 @@ for (let l = from - 1; l < (to || from); l++) {
   for (const bot in BOTS) {
     const n = bot === "master" ? Math.ceil(runs/3) : runs;      // мастер считает каждый бросок раз в 20 дольше
     for (let s = 0; s < n; s += CHUNK)
-      jobs.push({ level: l, bot, seed: 1000*(l+1)*100 + s, n: Math.min(CHUNK, n - s), cap, boost: null });
+      jobs.push({ level: l, bot, seed: 1000*(l+1)*100 + s, n: Math.min(CHUNK, n - s), cap });
   }
 }
 let left = jobs.length;
@@ -79,7 +79,7 @@ for (let i = 0; i < W; i++) {
 
 function report() {
   const pct = x => String(Math.round(x*100)).padStart(4) + "%";
-  console.log("ур. | заказы цена | мин. бросков | цель | броски (3*,2*) | новичок средний мастер | переполн. ср. | КПД");
+  console.log("ур. | заказы цена | мин. бросков | цель | броски (3*,2*) | наугад новичок средний мастер | переполн. ср. | КПД");
   const rows = [];
   for (const l of Object.keys(res).map(Number).sort((a, b) => a - b)) {
     const d = G.LEVELS[l], th = theory(d), r = res[l], used = {};
@@ -94,9 +94,9 @@ function report() {
     if (top < 0.08) note += " три звезды берут лишь " + pct(top).trim() + " — уровень слишком жёсткий";
     const win = b => used[b].filter(x => x <= N).length / used[b].length;
     const over = r.middle.filter(x => x.lost === "overflow" && x.drops <= N).length / r.middle.length;
-    rows.push({ l, N, stars, pass: d.pass, used, p: { novice: win("novice"), middle: win("middle"), master: win("master") }, over, min: th.min });
+    rows.push({ l, N, stars, pass: d.pass, used, p: { blind: win("blind"), novice: win("novice"), middle: win("middle"), master: win("master") }, over, min: th.min });
     console.log(String(l+1).padStart(3), "|", String(th.need).padStart(4), "@", th.per.toFixed(2), "|", th.min.toFixed(1).padStart(5),
-      "|", pct(d.pass), "|", String(N).padStart(3), "(" + stars.join(",") + ")", "|", pct(win("novice")), pct(win("middle")), pct(win("master")),
+      "|", pct(d.pass), "|", String(N).padStart(3), "(" + stars.join(",") + ")", "|", pct(win("blind")), pct(win("novice")), pct(win("middle")), pct(win("master")),
       "|", pct(over), "|", (th.min/q(used.middle, reach*0.5)).toFixed(2), "| запас", (N/th.min).toFixed(2), note);
   }
   console.log("прогонов: " + res[Object.keys(res)[0]].middle.length + " на бота, " + ((Date.now() - t0)/1000).toFixed(0) + " с");
