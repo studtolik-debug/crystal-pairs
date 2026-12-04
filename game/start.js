@@ -1,0 +1,14 @@
+/* Запуск: готовит картинки и раскладку, открывает меню и просит первый кадр.
+   Всё, что вызывается отсюда, должно быть подключено раньше. */
+"use strict";
+
+installItems();                     /* карамбола, шейкер и перец «Путешествия» */
+buildSprites();
+buildScene();
+fitView(true);                      /* размер канвы, полосы фона, раскладка панелей и лестница */
+loadFruitArt();
+loadSceneArt();
+uiStart();                          /* кувшин для меню и сохранённый прогресс */
+requestAnimationFrame(frame);
+
+window.addEventListener("resize", function(){ fitView(false); });

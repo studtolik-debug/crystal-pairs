@@ -1,6 +1,6 @@
 /* Офлайн-кэш: после первой загрузки игра работает без сети.
    Версию бампать при изменении файлов, иначе телефон отдаст старую копию. */
-const CACHE = "fruitjug-v11";
+const CACHE = "fruitjug-v12";
 /* Все файлы игры. По этому же списку tools/build/build-www.js собирает www/. */
 const ASSETS = [
   "./",
@@ -11,6 +11,36 @@ const ASSETS = [
   "./journey/rules.js",
   "./journey/art.js",
   "./journey/ui.js",
+  "./game/constants.js",
+  "./game/fruits.js",
+  "./game/jug.js",
+  "./game/sound.js",
+  "./game/storage.js",
+  "./game/state.js",
+  "./game/drop.js",
+  "./game/physics.js",
+  "./game/merge.js",
+  "./game/loop.js",
+  "./game/start.js",
+  "./game/input.js",
+  "./game/offline.js",
+  "./drawing/page.css",
+  "./drawing/canvas.js",
+  "./drawing/brush.js",
+  "./drawing/fruit-art.js",
+  "./drawing/fruit-sprites.js",
+  "./drawing/bar-art.js",
+  "./drawing/jug-art.js",
+  "./drawing/lights.js",
+  "./drawing/scene.js",
+  "./drawing/aim.js",
+  "./drawing/cocktail.js",
+  "./drawing/effects.js",
+  "./drawing/layout.js",
+  "./drawing/hud.js",
+  "./drawing/panels.js",
+  "./drawing/records.js",
+  "./drawing/results.js",
   "./manifest.webmanifest",
   "./images/icons/icon-192.png",
   "./images/icons/icon-512.png",
@@ -27,10 +57,12 @@ const ASSETS = [
   "./images/jug/jug-front.png"
 ];
 
+/* reload — брать файлы с сервера, а не из памяти браузера: там могла остаться
+   прежняя версия, и новая игра собралась бы вперемешку со старой. */
 self.addEventListener("install", e => {
   e.waitUntil(
     caches.open(CACHE)
-      .then(c => c.addAll(ASSETS))
+      .then(c => c.addAll(ASSETS.map(f => new Request(f, { cache: "reload" }))))
       .then(() => self.skipWaiting())
   );
 });

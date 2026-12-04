@@ -1,0 +1,15 @@
+/* Страница: канва посередине экрана, по краям — тёмный фон. */
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#140906;
+  font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(ellipse at 50% 0%,#4a2418 0%,#22100a 55%,#0c0503 100%);}
+/* Канва вписывается в экран, сохраняя пропорции 480x800.
+   Задавать height:100% нельзя: тогда aspect-ratio игнорируется, а max-width
+   просто сплющивает картинку — на узком телефоне игра ехала по вертикали.
+   У canvas есть собственные пропорции, поэтому двух max- ограничений хватает. */
+canvas{display:block;width:auto;height:auto;max-width:100%;max-height:100%;
+  touch-action:none;
+  border-radius:20px;box-shadow:0 30px 90px rgba(0,0,0,.75),0 0 0 1px rgba(255,200,140,.14);
+  cursor:pointer;}
+/* канва достроена до пропорций экрана и занимает его целиком (см. fitView) */
+canvas.full{border-radius:0;box-shadow:none;}
