@@ -12,6 +12,7 @@ var ECON = {
   star: 2,                                /* каждая новая звезда */
   item: 40,                               /* предмет с собой */
   extra: 60, extraDrops: 5,               /* «+5 бросков» после проигрыша */
+  life: 40,                               /* жизнь, когда они кончились */
   helpFrom: 3, helpMax: 4,                /* после трёх неудач подряд +1 бросок, потом ещё по одному */
   daily: 15, week: 40,                    /* заказ дня; каждый седьмой день подряд — ещё столько */
   chest: 50                               /* сундук остановки за все её звёзды */
@@ -90,6 +91,14 @@ function walletUndo(n){
   if (n) WALLET.lives = Math.min(ECON.lives, WALLET.lives + 1);
   if (--WALLET.fails[n] < 1) delete WALLET.fails[n];
   saveWallet();
+}
+/* Купить одну жизнь. Отсчёт до следующей бесплатной идёт, как шёл. */
+function walletBuyLife(){
+  walletTick();
+  if (WALLET.lives >= ECON.lives || !walletPay(ECON.life)) return false;
+  WALLET.lives++;
+  saveWallet();
+  return true;
 }
 /* сколько бросков добавить к запасу уровня */
 function helpDrops(n){
