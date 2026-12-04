@@ -4,7 +4,7 @@
    wallet.js, по дате телефона, без сети.
 
    Записаны так же, как уровни в levels.js, только без звёзд. drops считает
-   tools/balance.js --daily --write. */
+   tools/balance/balance.js --daily --write. */
 "use strict";
 
 /* понедельник … воскресенье */

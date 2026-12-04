@@ -4,9 +4,10 @@
 // лежит в native/android/ по тем же путям и копируется сюда при сборке.
 const fs = require("fs");
 const path = require("path");
+const ROOT = path.join(__dirname, "..", "..");
 
-const from = path.join(__dirname, "native", "android");
-const to = path.join(__dirname, "android");
+const from = path.join(ROOT, "native", "android");
+const to = path.join(ROOT, "android");
 if (!fs.existsSync(to)) {
   console.log("android/ ещё нет — сначала npm run android:add");
   process.exit(0);
