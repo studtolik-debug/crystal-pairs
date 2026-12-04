@@ -172,6 +172,14 @@ function buyExtra(){
   pop(CX, 330, "+" + ECON.extraDrops + " бросков", "#ffe07a", 26);
 }
 
+/* жизнь за монеты: панель остаётся, и на ней оживает кнопка игры */
+function buyLife(){ if (walletBuyLife()) sfxCoin(); }
+function lifeBtn(y){
+  var rich = WALLET.coins >= ECON.life;
+  btn(110, y, 260, 56, "Купить жизнь", ECON.life + " монет, у вас " + WALLET.coins, "main", rich ? tap(buyLife) : null);
+  if (rich) HITS[HITS.length-1].role = "";     /* пробел и Enter монеты не тратят */
+}
+
 /* раз в кадр: ждём, пока долетит последний коктейль, и показываем итог */
 function uiTick(dt){
   PANEL_T += dt;
@@ -316,7 +324,6 @@ var HINTS = {
   ],
   12: [{ t: "Карамболу теперь можно взять за монеты: она слева от кувшина. Передумали — нажмите ещё раз",
          when: function(){ return WALLET.coins >= ECON.item || LV.hand; }, done: function(){ return LV.gone.star || S.drops > 6; } }],
-  14: [{ t: "Теперь падают и апельсины: до драгонфрукта один шаг", done: function(){ return S.drops > 5; } }],
   16: [
     { t: "Шейкер — подарок. Бросьте его куда угодно: следующий коктейль он смешает сам",
       when: function(){ return S.queue[0] === IT_SHAKER; }, done: function(){ return LV.used[IT_SHAKER] > 0; } },
@@ -959,14 +966,15 @@ function drawLose(){
     btn(110, y + 4, 260, 56, "+" + ECON.extraDrops + " бросков, доиграть", ECON.extra + " монет, у вас " + WALLET.coins, "", rich ? tap(buyExtra) : null);
     y += 66;
   }
-  btn(110, y + 4, 260, 56, "Ещё раз", lives ? "" : "когда вернётся жизнь", "main", lives ? tap(restart) : null);
+  if (lives) btn(110, y + 4, 260, 56, "Ещё раз", "", "main", tap(restart));
+  else lifeBtn(y + 4);
   link(day ? "В меню" : "К уровням", lives ? 240 : 150, y + 94, leave, "back");
   if (!lives) link("Бесконечная игра", 310, y + 94, playEndless);
 }
 /* Жизней нет, а игрок выбрал уровень. Бесконечная игра жизней не требует. */
 function drawWait(){
   var ok = WALLET.lives > 0;
-  panelBg(54, 236, 372, 328);
+  panelBg(54, 236, 372, ok ? 328 : 394);
   text(ok ? "Жизнь вернулась!" : "Жизни кончились", 240, 288, "700 28px", "#fff");
   heartRow(332, 16);
   if (ok) text("Можно играть", 240, 396, "700 20px", "#9dffcf");
@@ -975,6 +983,9 @@ function drawWait(){
     text("Все пять через " + clockText(lifeWait(ECON.lives)), 240, 414, "600 15px", "rgba(255,215,160,.8)");
   }
   if (ok) btn(110, 432, 260, 60, "Уровень " + WANT, "", "main", tap(function(){ playLevel(WANT); }));
-  else btn(110, 432, 260, 60, "Бесконечная игра", "жизни не нужны", "main", tap(playEndless));
-  link("К уровням", 240, 530, function(){ openPanel(""); }, "back");
+  else {
+    lifeBtn(434);
+    btn(110, 500, 260, 56, "Бесконечная игра", "жизни не нужны", WALLET.coins >= ECON.life ? "" : "main", tap(playEndless));
+  }
+  link("К уровням", 240, ok ? 530 : 596, function(){ openPanel(""); }, "back");
 }

@@ -94,6 +94,8 @@ function report() {
     // пороги обязаны различаться, иначе две звезды получить нельзя
     stars[1] = Math.min(N - 1, Math.max(stars[1], stars[0] + 1)); stars[0] = Math.min(stars[0], stars[1] - 1);
     const top = used.middle.filter(u => u <= stars[0]).length / used.middle.length;
+    const ready = d.orders.filter(o => d.pool[Math.max(...G.RECIPES[o[0]].mix)]).map(o => G.RECIPES[o[0]].name);
+    if (ready.length && l >= 5 && !process.env.DAILY) note += " главный фрукт падает готовым: " + ready.join(", ");
     if (top < 0.08) note += " три звезды берут лишь " + pct(top).trim() + " — уровень слишком жёсткий";
     const win = b => used[b].filter(x => x <= N).length / used[b].length;
     const over = r.middle.filter(x => x.lost === "overflow" && x.drops <= N).length / r.middle.length;
