@@ -1,35 +1,35 @@
 // Собирает версию игры для публикации как Artifact.
 // Artifact сам оборачивает файл в <!doctype><html><head><body>, поэтому
 // отдаём только <title>, <style> и содержимое <body>.
-// Манифест, иконки и service worker выкидываем: рядом их не будет.
+// Других файлов рядом не будет: стили и скрипты вклеиваем в страницу,
+// а манифест, иконки и service worker выкидываем.
 const fs = require("fs");
 const path = require("path");
 const ROOT = path.join(__dirname, "..", "..");
+const read = f => fs.readFileSync(path.join(ROOT, f), "utf8").replace(/\r/g, "");
 
-const src = fs.readFileSync(path.join(ROOT, "index.html"), "utf8").replace(/\r/g, "");
+const src = read("index.html");
 
-const style = src.match(/<style>[\s\S]*?<\/style>/);
-if (!style) { console.error("не нашёл <style>"); process.exit(1); }
+const css = [...src.matchAll(/<link rel="stylesheet" href="([\w./-]+)">/g)].map(m => read(m[1]));
+if (!css.length) { console.error("не нашёл стили"); process.exit(1); }
 
 const body = src.match(/<body>([\s\S]*?)<\/body>/);
 if (!body) { console.error("не нашёл <body>"); process.exit(1); }
 
 let inner = body[1];
 
-// скрипты «Путешествия» лежат отдельными файлами — вклеиваем их в страницу
-inner = inner.replace(/<script src="(journey\/[\w.-]+)"><\/script>/g, (m, f) =>
-  "<script>" + fs.readFileSync(path.join(ROOT, f), "utf8") + "</script>");
-if (/<script src="(?!https:)/.test(inner)) { console.error("остался невклеенный скрипт"); process.exit(1); }
-
 // регистрация service worker — в артефакте sw.js рядом нет
-const swBlock = /\/\* Офлайн-режим[\s\S]*?\n\}\n/;
-if (!swBlock.test(inner)) {
-  console.error("не нашёл блок регистрации service worker — проверьте вручную");
+const offline = '<script src="game/offline.js"></script>\n';
+if (!inner.includes(offline)) {
+  console.error("не нашёл подключение game/offline.js — проверьте вручную");
   process.exit(1);
 }
-inner = inner.replace(swBlock, "");
+inner = inner.replace(offline, "");
 
-const out = "<title>Фруктовый кувшин</title>\n" + style[0] + "\n" + inner.trim() + "\n";
+inner = inner.replace(/<script src="([\w./-]+)"><\/script>/g, (m, f) => "<script>\n" + read(f) + "</script>");
+if (/<script src="(?!https:)/.test(inner)) { console.error("остался невклеенный скрипт"); process.exit(1); }
+
+const out = "<title>Фруктовый кувшин</title>\n<style>\n" + css.join("\n") + "</style>\n" + inner.trim() + "\n";
 
 // страховка: ничего лишнего не утекло
 for (const bad of ["<!doctype", "<html", "<head", "<body", "manifest.webmanifest", "serviceWorker"]) {

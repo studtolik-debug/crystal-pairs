@@ -1,0 +1,93 @@
+/* Живой свет на фоне: блики на море и гирлянда. */
+"use strict";
+
+var BULBS = [];
+(function(){
+  var cols = ["#ffd36b","#ff7f96","#7fe0ff","#a6ff8f","#ffb25c"];
+  for (var i=0;i<13;i++){
+    var t = (i + 0.5)/13, u = 1 - t;
+    var x = u*u*18 + 2*u*t*240 + t*t*462, y = u*u*52 + 2*u*t*80 + t*t*52;
+    BULBS.push({ x:x, y:y + 7, c:cols[i % cols.length], p:Math.random()*6.28 });
+  }
+})();
+/* Море живое: блики солнечной дорожки и рябь по всей воде.
+   Вода видна от горизонта до барной стойки (SEA_Y1), и сквозь кувшин тоже. */
+var SEA_Y1 = 648;
+var GLINTS = [];
+for (var gi=0; gi<40; gi++){
+  var gd = Math.random();
+  GLINTS.push({ x: SUN.x + (Math.random()-0.5)*(30 + gd*170), y: HORIZON + 6 + gd*gd*(SEA_Y1 - HORIZON - 12),
+    w: 6 + Math.random()*18*(0.4+gd), p: Math.random()*6.28, s: 1.5 + Math.random()*2.5, c: "#ffd9a0", a: 0.55 });
+}
+for (gi=0; gi<46; gi++){
+  var gr = Math.random();
+  GLINTS.push({ x: 42 + Math.random()*(W - 84), y: HORIZON + 8 + gr*(SEA_Y1 - HORIZON - 14),
+    w: 5 + gr*16, p: Math.random()*6.28, s: 1 + gr*1.6, c: "#bfe6ff", a: 0.32 });
+}
+
+/* Гирлянда горит ровно и лишь изредка мигает: раз в 2–5 секунд
+   одна-две случайные лампочки дважды быстро гаснут. */
+var BLINK_NEXT = 0;
+function bulbBlink(now){
+  if (now > BLINK_NEXT){
+    var n = Math.random() < 0.3 ? 2 : 1;
+    for (var i=0;i<n;i++) BULBS[(Math.random()*BULBS.length)|0].blink = now;
+    BLINK_NEXT = now + 2 + Math.random()*3;
+  }
+}
+/* 1 — горит, 0 — погасла */
+function bulbOn(b, now){
+  if (b.blink === undefined) return 1;
+  var u = (now - b.blink) / 0.5;
+  if (u < 0 || u >= 1) return 1;
+  return (u < 0.22 || (u >= 0.5 && u < 0.72)) ? 0 : 1;
+}
+
+var BULB_SPR = {};
+function makeBulbSprites(){
+  for (var i=0;i<BULBS.length;i++){
+    var c = BULBS[i].c;
+    if (BULB_SPR[c]) continue;
+    BULB_SPR[c] = bake(-24, -24, 48, 48, (function(col){ return function(){
+      var g = ctx.createRadialGradient(0,0,1, 0,0,24);
+      g.addColorStop(0, col); g.addColorStop(0.25, col); g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalAlpha = 0.55; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0,0,24,0,6.283); ctx.fill();
+    }; })(c));
+  }
+}
+
+function drawLights(){
+  var i;
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  for (i=0;i<GLINTS.length;i++){
+    var gl = GLINTS[i], a = Math.max(0, Math.sin(S.time*1.8 + gl.p));
+    if (a < 0.05) continue;
+    ctx.globalAlpha = a*gl.a;
+    ctx.fillStyle = gl.c;
+    ctx.fillRect(gl.x - gl.w/2 + Math.sin(S.time*0.7 + gl.p)*4, gl.y, gl.w, gl.s);
+  }
+  var now = performance.now()/1000;
+  bulbBlink(now);
+  for (i=0;i<BULBS.length;i++){
+    var b = BULBS[i];
+    if (!bulbOn(b, now)) continue;
+    ctx.globalAlpha = 0.8;
+    ctx.drawImage(BULB_SPR[b.c].cv, b.x - 24, b.y - 24, 48, 48);
+  }
+  ctx.restore();
+  for (i=0;i<BULBS.length;i++){
+    var q = BULBS[i], on = bulbOn(q, now);
+    if (BG_FROM_IMAGE){
+      /* лампочка нарисована на фоне — гасим её тёмным пятном поверх */
+      if (on) continue;
+      var dg = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, 8);
+      dg.addColorStop(0, "rgba(40,18,8,.85)"); dg.addColorStop(0.6, "rgba(40,18,8,.6)"); dg.addColorStop(1, "rgba(40,18,8,0)");
+      ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(q.x, q.y, 8, 0, 6.283); ctx.fill();
+      continue;
+    }
+    ctx.fillStyle = "#2a160a"; ctx.fillRect(q.x - 2, q.y - 9, 4, 4);
+    ctx.fillStyle = on ? q.c : "#4a3020"; ctx.beginPath(); ctx.ellipse(q.x, q.y, 3.6, 5, 0, 0, 6.283); ctx.fill();
+    if (on){ ctx.fillStyle = "rgba(255,255,255,.8)"; ctx.beginPath(); ctx.arc(q.x - 1.2, q.y - 1.6, 1.2, 0, 6.283); ctx.fill(); }
+  }
+}
