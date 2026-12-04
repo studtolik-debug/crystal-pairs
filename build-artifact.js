@@ -5,7 +5,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const src = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+const src = fs.readFileSync(path.join(__dirname, "index.html"), "utf8").replace(/\r/g, "");
 
 const style = src.match(/<style>[\s\S]*?<\/style>/);
 if (!style) { console.error("не нашёл <style>"); process.exit(1); }
@@ -14,6 +14,11 @@ const body = src.match(/<body>([\s\S]*?)<\/body>/);
 if (!body) { console.error("не нашёл <body>"); process.exit(1); }
 
 let inner = body[1];
+
+// скрипты «Путешествия» лежат отдельными файлами — вклеиваем их в страницу
+inner = inner.replace(/<script src="(journey\/[\w.-]+)"><\/script>/g, (m, f) =>
+  "<script>" + fs.readFileSync(path.join(__dirname, f), "utf8") + "</script>");
+if (/<script src="(?!https:)/.test(inner)) { console.error("остался невклеенный скрипт"); process.exit(1); }
 
 // регистрация service worker — в артефакте sw.js рядом нет
 const swBlock = /\/\* Офлайн-режим[\s\S]*?\n\}\n/;

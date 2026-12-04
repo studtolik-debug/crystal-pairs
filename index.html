@@ -32,6 +32,14 @@
 <!-- щуп для выреза под камеру и полоски «домой» на iPhone (см. fitView) -->
 <div id="safe" style="position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;
   padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)"></div>
+<!-- «Путешествие»: рецепты и уровни, правила, экраны. Подключаются до игры:
+     сверху у них только данные, функции игры они зовут уже на ходу. -->
+<script src="journey/levels.js"></script>
+<script src="journey/daily.js"></script>
+<script src="journey/wallet.js"></script>
+<script src="journey/rules.js"></script>
+<script src="journey/art.js"></script>
+<script src="journey/ui.js"></script>
 <script>
 "use strict";
 
@@ -384,7 +392,7 @@ function sfxCrate(){
 
 /* ============== СОСТОЯНИЕ ============== */
 var S;
-function pick(){ return POOL[(Math.random()*POOL.length)|0]; }
+function pick(){ if (LV) return levelPick(); return POOL[(Math.random()*POOL.length)|0]; }
 function reset(){
   S = {
     gems: [], parts: [], shards: [], rings: [], pops: [], flyers: [], cocktailBump: 0,
@@ -470,18 +478,18 @@ function dropX(tier){
   return Math.max(CX - lim, Math.min(CX + lim, S.aimX));
 }
 function fire(){
-  if (S.over || S.left <= 0 || S.cool > 0) return;
+  if (!canDrop() || S.cool > 0) return;
   var tier = S.queue.shift();
-  S.queue.push(pick());
+  if (S.queue.length < 2) S.queue.push(pick());   /* предмет с собой лежал поверх очереди */
   var g = makeFruit(tier, dropX(tier), hoverY(tier));
   g.vy = 40;
   g.angle = Math.sin(S.time*2.2)*0.12;
   g.spin = (Math.random()-0.5)*1.2;
   pose(g);
   S.gems.push(g);
-  S.drops++;
-  S.left--;
+  if (!LV || tier <= FRUIT_TOP){ S.drops++; S.left--; }   /* супер-предмет — подарок, броска не стоит */
   S.cool = DROP_CD;
+  if (LV) levelFired();
   sfxDrop();
 }
 
@@ -714,8 +722,8 @@ function physics(dt){
     if (g.rs < 12) g.spin *= 0.9;
   }
   for (i=0;i<NC;i++){ CONTACTS[i].a = CONTACTS[i].b = null; }
-  mergePass();
-  cratePass();
+  if (LV) levelPass();
+  else { mergePass(); cratePass(); }
   var alive = [];
   for (i=0;i<S.gems.length;i++) if (!S.gems[i].dead) alive.push(S.gems[i]);
   S.gems = alive;
@@ -935,7 +943,8 @@ function updateFx(dt){
     var f = S.flyers[i];
     f.t += dt/0.8;
     if (f.t < 1) keep.push(f);
-    else { S.cocktailBump = 0.4; tone(1568, 0.25, "sine", 0.08); tone(2093, 0.3, "sine", 0.06, 0.06); }
+    else if (f.icon) LV && (LV.shakeBump = 0.4);      /* предмет или фрукт долетел до шейкера */
+    else { if (f.need) f.need.bump = 0.4; else S.cocktailBump = 0.4; tone(1568, 0.25, "sine", 0.08); tone(2093, 0.3, "sine", 0.06, 0.06); }
   }
   S.flyers = keep;
   S.cocktailBump = Math.max(0, S.cocktailBump - dt);
@@ -1323,6 +1332,7 @@ function buildSprites(){
       var body = spriteCanvas(box, function(){
         ctx.shadowColor = "rgba(0,0,0,.35)"; ctx.shadowBlur = 6; ctx.shadowOffsetY = 3;
         if (d.crate) drawCrate(d.r);
+        else if (d.item) drawItem(d.item, d.r);
         else {
           /* тень одним тёмным силуэтом, чтобы полупрозрачное стекло не дало двойную */
           bodyPath(tier, d.r); ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.fill();
@@ -1330,7 +1340,7 @@ function buildSprites(){
           drawFruitBody(tier, d.r);
         }
       });
-      var gloss = d.crate ? null : spriteCanvas(box, function(){ drawGloss(tier, d.r); });
+      var gloss = d.crate || d.item ? null : spriteCanvas(box, function(){ drawGloss(tier, d.r); });
       SPRITES[tier] = { body: body, gloss: gloss, box: box };
     })(i);
   }
@@ -1412,7 +1422,7 @@ function drawFruit(tier, x, y, r, angle, alpha, glow){
   ctx.restore();
 }
 function drawFruitObj(g){
-  var r = g.r, glow = 0;
+  var r = g.r, glow = itemGlow(g.tier);
   if (g.pop < 1){
     /* новый фрукт «выдувается» из осколков с лёгким перелётом */
     var q = g.pop, c = 1.7;
@@ -1420,6 +1430,7 @@ function drawFruitObj(g){
     glow = (1 - q)*0.8;
   }
   drawFruit(g.tier, g.x, g.y, r, g.angle, 1, glow);
+  if (g.ice) drawIce(g);
 }
 
 /* ============== СЦЕНА: ТРОПИЧЕСКИЙ БАР ============== */
@@ -1914,7 +1925,7 @@ function drawDangerLine(){
   ctx.restore();
 }
 
-function canDrop(){ return !S.over && S.left > 0; }
+function canDrop(){ return LV ? levelCanDrop() : !S.over && S.left > 0; }
 
 function drawGuide(){
   if (!canDrop() || S.cool > 0) return;
@@ -1946,7 +1957,7 @@ function drawDropper(){
     var hx = (Math.cos(sway)*sh.hx - Math.sin(sway)*sh.hy)*k, hy = (Math.sin(sway)*sh.hx + Math.cos(sway)*sh.hy)*k;
     ctx.strokeStyle = "rgba(240,220,180,.75)"; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(clipX, RAIL_Y + 10); ctx.lineTo(x + hx, fy + hy + 1); ctx.stroke();
-    drawFruit(t, x, fy, r*k, sway, e, 0);
+    drawFruit(t, x, fy, r*k, sway, e, itemGlow(t));
   }
   /* прищепка */
   ctx.fillStyle = "#c98f4c"; roundRect(clipX - 4.5, RAIL_Y - 9, 9, 22, 3); ctx.fill();
@@ -2018,9 +2029,10 @@ function drawPops(){
 }
 
 /* Коктейль в бокале-купе с трубочкой и зонтиком. Рисуется в 20-юнитной
-   сетке и масштабируется до s — один рисунок для таблички, рекордов и итогов. */
+   сетке и масштабируется до s — один рисунок для таблички, рекордов и итогов.
+   tint — цвет напитка [сверху, снизу], у каждого рецепта свой. */
 var COCKTAIL_AT = { x: 214, y: 33 };
-function drawCocktail(x, y, s){
+function drawCocktail(x, y, s, tint){
   ctx.save();
   ctx.translate(x, y); ctx.scale(s/20, s/20);
   ctx.lineCap = "round"; ctx.lineJoin = "round";
@@ -2047,7 +2059,7 @@ function drawCocktail(x, y, s){
   ctx.moveTo(-16, -8); ctx.quadraticCurveTo(-15, 8, 0, 10); ctx.quadraticCurveTo(15, 8, 16, -8);
   ctx.closePath();
   var dg = ctx.createLinearGradient(0, -8, 0, 10);
-  dg.addColorStop(0, "#ffc24d"); dg.addColorStop(1, "#ff3f7f");
+  dg.addColorStop(0, tint ? tint[0] : "#ffc24d"); dg.addColorStop(1, tint ? tint[1] : "#ff3f7f");
   ctx.fillStyle = dg; ctx.fill();
   ctx.fillStyle = "rgba(255,245,225,.75)";
   ctx.fillRect(-15.5, -8, 31, 2.2);
@@ -2076,13 +2088,16 @@ function drawCocktail(x, y, s){
 function drawFlyers(){
   for (var i=0;i<S.flyers.length;i++){
     var f = S.flyers[i], t = f.t, e = t*t*(3 - 2*t);
-    var x = f.x + (COCKTAIL_AT.x - f.x)*e;
-    var y = f.y + (COCKTAIL_AT.y - f.y)*e - Math.sin(t*Math.PI)*90;
+    if (t < 0) continue;                /* ещё не вылетел */
+    var to = f.to || (f.need ? f.need.at : COCKTAIL_AT);
+    var x = f.x + (to.x - f.x)*e;
+    var y = f.y + (to.y - f.y)*e - Math.sin(t*Math.PI)*90;
     var s = 13*HUD.u + 30*Math.sin(Math.min(1, t*1.6)*Math.PI*0.5)*(1 - e);
     ctx.save();
     ctx.globalAlpha = Math.min(1, t*6);
     ctx.shadowColor = "rgba(255,200,120,.8)"; ctx.shadowBlur = 14;
-    drawCocktail(x, y, s);
+    if (f.icon) drawFruitIcon(f.icon, x, y, FRUITS[f.icon].r*2*(1 - e) + 30*e, ctx.globalAlpha);
+    else drawCocktail(x, y, s, f.need && RECIPES[f.need.id].tint);
     ctx.restore();
   }
 }
@@ -2166,8 +2181,9 @@ function drawLadderRaw(){
   }
 }
 
-var BTN_SOUND = { x: 44, y: 762, r: 19, u: 1 };
-var BTN_REC   = { x: 94, y: 762, r: 19, u: 1 };
+var BTN_MENU  = { x: 22, y: 762, r: 19, u: 1 };
+var BTN_SOUND = { x: 64, y: 762, r: 19, u: 1 };
+var BTN_REC   = { x: 106, y: 762, r: 19, u: 1 };   /* только в бесконечной игре */
 var NEXT_BOX  = { x: 394, y: 732, w: 74, h: 60, u: 1 };
 
 /* ---- раскладка панелей ----
@@ -2190,8 +2206,9 @@ function layoutUI(){
   if (UI_TWO_ROWS){
     B.u = bu; B.x = W - 12 - B.w*bu; B.y = bot - 10 - B.h*bu;
     var cy = B.y + B.h*bu/2, r = 19*bu;
-    setBtn(BTN_SOUND, 12 + r, cy, bu);
-    setBtn(BTN_REC, 12 + 3*r + 12, cy, bu);
+    setBtn(BTN_MENU, 12 + r, cy, bu);
+    setBtn(BTN_SOUND, 12 + 3*r + 12, cy, bu);
+    setBtn(BTN_REC, 12 + 5*r + 24, cy, bu);
     LADDER_AT.u = lu;
     LADDER_AT.x = W/2 - LADDER_BOX.w*lu/2;
     LADDER_AT.y = B.y - 10 - LADDER_BOX.h*lu;
@@ -2199,8 +2216,9 @@ function layoutUI(){
     /* места мало — один ряд, как задумано для 3:5, просто у нижнего края */
     var dy = bot - H;
     B.u = 1; B.x = 394; B.y = 732 + dy;
-    setBtn(BTN_SOUND, 44, 762 + dy, 1);
-    setBtn(BTN_REC, 94, 762 + dy, 1);
+    setBtn(BTN_MENU, 22, 762 + dy, 1);
+    setBtn(BTN_SOUND, 64, 762 + dy, 1);
+    setBtn(BTN_REC, 106, 762 + dy, 1);
     LADDER_AT.u = 1; LADDER_AT.x = LADDER_BOX.x; LADDER_AT.y = LADDER_BOX.y + dy;
   }
   bakeLadder();
@@ -2223,6 +2241,12 @@ function roundBtn(b, icon){
   icon();
   ctx.restore();
 }
+function drawSoundBtn(b){
+  roundBtn(b, function(){
+    ctx.font = "700 12px system-ui, sans-serif"; ctx.fillStyle = "#ffe0b0"; ctx.textAlign = "center";
+    ctx.fillText(muted ? "OFF" : "ON", 0, 4);
+  });
+}
 function drawCounterUi(){
   ctx.save();
   ctx.textAlign = "center";
@@ -2237,15 +2261,19 @@ function drawCounterUi(){
   ctx.font = "600 9px \"Trebuchet MS\", system-ui, sans-serif";
   ctx.fillStyle = "rgba(255,220,160,.7)";
   ctx.fillText("СЛЕДУЮЩИЙ", B.w/2, B.h - 6);
-  drawFruitIcon(S.queue[1], B.w/2, 26, 36, 0.95);
+  if (!LV || levelHasNext()) drawFruitIcon(S.queue[1], B.w/2, 26, 36, 0.95);
+  else {                              /* на уровне после последнего броска фруктов не будет */
+    ctx.font = "700 22px \"Trebuchet MS\", system-ui, sans-serif"; ctx.fillText("—", B.w/2, 34);
+  }
   ctx.restore();
 
-  roundBtn(BTN_SOUND, function(){
-    ctx.font = "700 12px system-ui, sans-serif"; ctx.fillStyle = "#ffe0b0";
-    ctx.fillText(muted ? "OFF" : "ON", 0, 4);
+  roundBtn(BTN_MENU, function(){      /* пауза и выход в меню */
+    ctx.fillStyle = "#ffe0b0";
+    for (var i=-1;i<=1;i++) ctx.fillRect(-8, i*5.5 - 1.2, 16, 2.4);
   });
+  drawSoundBtn(BTN_SOUND);
   /* кнопка рекордов — три столбика пьедестала */
-  roundBtn(BTN_REC, function(){
+  if (!LV) roundBtn(BTN_REC, function(){
     ctx.fillStyle = "#ffd75e";
     ctx.fillRect(-9,   1, 5, 6);
     ctx.fillRect(-2.5, -5, 5, 12);
@@ -2346,12 +2374,14 @@ function drawRecords(){
 }
 
 var BTN = { x: 140, y: 486, w: 200, h: 54 };
+var BTN2 = { x: 170, y: 550, w: 140, h: 44 };      /* «В меню» */
+function inBox(p, b){ return p.x > b.x && p.x < b.x + b.w && p.y > b.y && p.y < b.y + b.h; }
 var REASON_OVERFLOW = "кувшин переполнен";
 function drawOverlay(){
   if (!S.over) return;
   ctx.save();
   ctx.fillStyle = "rgba(14,6,2,.72)"; fillView();
-  panelBg(70, 196, 340, 368);
+  panelBg(70, 196, 340, 412);
   ctx.textAlign = "center";
   ctx.font = "700 32px \"Trebuchet MS\", system-ui, sans-serif";
   ctx.fillStyle = "#fff"; ctx.fillText("Бар закрыт", 240, 248);
@@ -2386,6 +2416,8 @@ function drawOverlay(){
   ctx.strokeStyle = "rgba(255,255,255," + (0.3+0.3*hot) + ")"; ctx.lineWidth = 2; ctx.stroke();
   ctx.font = "700 19px \"Trebuchet MS\", system-ui, sans-serif";
   ctx.fillStyle = "#fff"; ctx.fillText("Налить ещё", 240, BTN.y + 35);
+  ctx.font = "600 16px \"Trebuchet MS\", system-ui, sans-serif";
+  ctx.fillStyle = "rgba(255,220,170,.85)"; ctx.fillText("В меню", 240, BTN2.y + 27);
   ctx.restore();
 }
 
@@ -2398,7 +2430,8 @@ function frame(now){
   if (dt < 0) dt = 0;                 /* часы назад не идут: иначе аккумулятор ухнет в минус и физика встанет намертво */
   S.time += dt;
 
-  if (!S.over){
+  /* в меню и при открытых панелях «Путешествия» игра стоит */
+  if (!S.over && !uiActive()){
     acc += dt;
     var step = 1/120, n = 0;
     while (acc >= step && n < 8){ physics(step); acc -= step; n++; }
@@ -2412,8 +2445,11 @@ function frame(now){
   S.flash *= 0.90;
 
   /* переполнение: улёгшийся фрукт торчит над горлышком дольше DANGER_HOLD.
-     Падающие и подпрыгнувшие не считаются — иначе бросок убивал бы партию. */
-  if (!S.over){
+     Падающие и подпрыгнувшие не считаются — иначе бросок убивал бы партию.
+     У уровней «Путешествия» свой конец партии — levelCheck. */
+  var endless = !LV && !uiActive();
+  if (LV && !uiActive()) levelCheck(dt);
+  if (endless && !S.over){
     var above = false, i, g;
     for (i=0;i<S.gems.length;i++){
       g = S.gems[i];
@@ -2428,7 +2464,7 @@ function frame(now){
   /* Фрукты кончились — ждём, пока куча уляжется, и подводим итог.
      Ждём не бесконечно: что бы ни случилось с физикой, экран итогов
      обязан появиться, иначе игрок застревает без кнопки рестарта. */
-  if (!S.over && S.left <= 0){
+  if (endless && !S.over && S.left <= 0){
     var busy = false;
     for (var k=0;k<S.gems.length;k++){
       var q = S.gems[k];
@@ -2437,9 +2473,12 @@ function frame(now){
     S.settle = busy ? 0 : S.settle + dt;
     S.endWait += dt;
     if (S.settle > 1.0 || S.endWait > 4.0) endGame("фрукты закончились");
-  } else {
+  } else if (endless){
     S.settle = 0; S.endWait = 0;      /* ящик вернул фрукты — партия продолжается */
   }
+
+  uiTick(dt);
+  var play = SCREEN === "play";
 
   ctx.setTransform(DPR,0,0,DPR,0,OY*DPR);
   ctx.fillStyle = "#140906"; fillView();
@@ -2450,8 +2489,7 @@ function frame(now){
   blit(BG);
   drawLights();
   blit(JUG_BACK);
-  drawDangerLine();
-  drawGuide();
+  if (play){ drawDangerLine(); drawGuide(); }
   /* листья и хвостики не толкаются и могли бы торчать сквозь стекло —
      обрезаем рисунок фруктов по стенкам кувшина (выше края — без обрезки) */
   ctx.save(); jugClip(); ctx.clip();
@@ -2459,14 +2497,16 @@ function frame(now){
   ctx.restore();
   drawShards();
   blit(JUG_FRONT);
-  drawDropper();
+  if (play) drawDropper();
   drawParts();
   drawPops();
   ctx.restore();
 
-  drawHud();
-  drawFlyers();
-  drawCounterUi();
+  if (play){
+    if (LV) drawLevelHud(); else drawHud();
+    drawFlyers();
+    drawCounterUi();
+  }
 
   if (S.flash > 0.02){
     ctx.save(); ctx.globalCompositeOperation = "lighter";
@@ -2474,6 +2514,7 @@ function frame(now){
     fillView(); ctx.restore();
   }
   drawOverlay();
+  drawUi();
   drawRecords();
   requestAnimationFrame(frame);
 }
@@ -2532,22 +2573,26 @@ cv.addEventListener("pointerdown", function(e){
     return;
   }
 
+  /* меню, список уровней и панели ловят нажатия сами */
+  if (uiActive()){ uiPress(p); return; }
+  if (near(p, BTN_MENU) && !S.over){ openPause(); return; }
+
   if (near(p, BTN_SOUND)){
     muted = !muted;
     if (!muted) ping(1800, 0.2, 0.06, 0);
     return;
   }
-  if (near(p, BTN_REC)){
+  if (!LV && near(p, BTN_REC)){
     showRecords = true;
     tone(520, 0.10, "sine", 0.07);
     return;
   }
   if (S.over){
-    if (p.x > BTN.x && p.x < BTN.x+BTN.w && p.y > BTN.y && p.y < BTN.y+BTN.h){
-      reset(); ping(1600, 0.25, 0.06, 0); ping(2400, 0.3, 0.05, 0.08);
-    }
+    if (inBox(p, BTN)){ reset(); ping(1600, 0.25, 0.06, 0); ping(2400, 0.3, 0.05, 0.08); }
+    else if (inBox(p, BTN2)) goMenu();
     return;
   }
+  if (LV && tapKit(p)) return;                    /* предметы с собой слева от кувшина */
   S.aimX = p.x;
   if (e.pointerType === "touch") aiming = true;   /* бросок произойдёт на отпускании */
   else fire();
@@ -2557,13 +2602,15 @@ window.addEventListener("keydown", function(e){
     if (e.code === "Escape" || e.code === "KeyT" || e.code === "Space"){ e.preventDefault(); showRecords = false; }
     return;
   }
+  if (e.code === "KeyM") muted = !muted;
+  if (uiActive()){ uiKey(e); return; }
+  if (e.code === "Escape"){ if (S.over) goMenu(); else openPause(); return; }
   if (e.code === "Space"){ e.preventDefault(); if (S.over) reset(); else fire(); }
   if (e.code === "ArrowLeft" || e.code === "KeyA"){ e.preventDefault(); keyDir = -1; }
   if (e.code === "ArrowRight" || e.code === "KeyD"){ e.preventDefault(); keyDir = 1; }
   if (e.code === "ArrowDown" || e.code === "KeyS"){ e.preventDefault(); fire(); }
-  if (e.code === "KeyR") reset();
-  if (e.code === "KeyM") muted = !muted;
-  if (e.code === "KeyT") showRecords = true;
+  if (e.code === "KeyR"){ if (LV) openPause(); else reset(); }   /* на уровне перезапуск стоит жизни — пусть игрок решит */
+  if (e.code === "KeyT" && !LV) showRecords = true;
 });
 window.addEventListener("keyup", function(e){
   if ((e.code === "ArrowLeft" || e.code === "KeyA") && keyDir < 0) keyDir = 0;
@@ -2579,12 +2626,13 @@ if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0){
   });
 }
 
+installItems();                     /* карамбола, шейкер и перец «Путешествия» */
 buildSprites();
 buildScene();
 fitView(true);                      /* размер канвы, полосы фона, раскладка панелей и лестница */
 loadFruitArt();
 loadSceneArt();
-reset();
+uiStart();                          /* кувшин для меню и сохранённый прогресс */
 requestAnimationFrame(frame);
 </script>
 </body>
