@@ -28,6 +28,8 @@ for (let k = 0; k < 4; k++) for (const r of base) {
     stars: [quant(r.used.middle, pass*0.25), quant(r.used.middle, pass*0.6)] } : { ...r, long: 1, N: d.drops, stars: d.stars });
 }
 
+[rows, daily].forEach(a => a.forEach(r => { r.drops = r.N; }));        // подмога зависит от запаса уровня
+
 // ---- кошелёк игры с нашими часами и нашей памятью вместо localStorage ----
 const MIN = 60000, DAY = 1440*MIN;
 let T = 0, mem = {};
@@ -45,7 +47,7 @@ const DAY_FROM = 10, DAY_TRIES = 4;             // заказ дня: откры
 const ITEM_SAVES = 3;                           // предмет с собой экономит 2–4 броска, см. план
 const DROP_SEC = 2.8, MENU_SEC = 15;            // темп живого игрока
 // когда и по сколько минут играют за день
-const HABIT = { "раз в день, 15 мин": [[21, 15]], "три раза, по 10 мин": [[8, 10], [13, 10], [21, 10]] };
+const HABIT = { "раз в день, 15 мин": [[21, 15]], "три раза, по 10 мин": [[8, 10], [13, 10], [21, 10]], "раз в день, 45 мин": [[20, 45]] };
 const pickOf = a => a[(Math.random()*a.length) | 0];
 
 function life(bot, habit, help) {
@@ -168,8 +170,8 @@ for (let i = 0; i < EVENTS && bad.length < 5; i++) {
   if (!(Number.isInteger(W.lives) && W.lives >= 0 && W.lives <= E.lives)) bad.push(ev + ": жизней " + W.lives);
   if (!(Number.isInteger(W.coins) && W.coins >= 0)) bad.push(ev + ": монет " + W.coins);
   if (!(w >= 0 && w <= E.lifeMs)) bad.push(ev + ": до жизни " + w + " мс");
-  for (let k = 1; k <= 25; k++) if (!(B.helpDrops(k) >= 0 && B.helpDrops(k) <= E.helpMax)) bad.push(ev + ": подмога " + B.helpDrops(k));
-  if (!(B.helpDrops(0) >= 0 && B.helpDrops(0) <= E.helpMax)) bad.push(ev + ": подмога в заказе дня " + B.helpDrops(0));
+  for (let k = 1; k <= 25; k++) if (!(B.helpDrops(k) >= 0 && B.helpDrops(k) <= Math.ceil(rows[k-1].N*E.helpPart))) bad.push(ev + ": подмога " + B.helpDrops(k));
+  if (!(B.helpDrops(0) >= 0 && B.helpDrops(0) <= Math.ceil(Math.max(...daily.map(r => r.N))*E.helpPart))) bad.push(ev + ": подмога в заказе дня " + B.helpDrops(0));
   if (B.dayState().done) {                      // следующий заказ приходит точно в обещанное время
     const keep = T, wait = B.dayWait();
     if (!(wait > 0 && wait <= 2*DAY + 60*MIN)) bad.push(ev + ": до заказа дня " + wait + " мс");
