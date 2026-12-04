@@ -11,9 +11,10 @@ const errors = [];
 const bad = (what, fix) => errors.push("  ✗ " + what + "\n      " + fix);
 
 // файлы проекта: те, что в git, и новые, которые git не пропускает мимо.
-// Имена — как их видит git: сайт, в отличие от Windows, различает регистр
+// Имена — как их видит git: сайт, в отличие от Windows, различает регистр.
+// .claude/ — личные настройки приложения Claude, к проекту не относятся
 const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: ROOT, encoding: "utf8" })
-  .split("\0").filter(f => f && fs.existsSync(path.join(ROOT, f)));
+  .split("\0").filter(f => f && !f.startsWith(".claude/") && fs.existsSync(path.join(ROOT, f)));
 const has = new Set(files);
 
 // ---------- карта из AGENTS.md ----------
