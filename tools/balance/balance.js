@@ -1,12 +1,12 @@
 // Считает сложность уровней «Путешествия» ботами на настоящей физике игры.
 //
-//   node tools/balance.js                 все уровни, 200 попыток на бота
-//   node tools/balance.js --levels 6-10 --runs 400
-//   node tools/balance.js --write         вписать drops и stars в journey/levels.js
-//   node tools/balance.js --json игры.json       сохранить сыгранные партии
-//   node tools/balance.js --from игры.json --write   другая цель pass без новых партий
-//   node tools/balance.js --daily --write        то же для заказов дня, journey/daily.js
-//   TRY=файл.js node tools/balance.js     посчитать черновики вместо levels.js
+//   node tools/balance/balance.js                 все уровни, 200 попыток на бота
+//   node tools/balance/balance.js --levels 6-10 --runs 400
+//   node tools/balance/balance.js --write         вписать drops и stars в journey/levels.js
+//   node tools/balance/balance.js --json игры.json       сохранить сыгранные партии
+//   node tools/balance/balance.js --from игры.json --write   другая цель pass без новых партий
+//   node tools/balance/balance.js --daily --write        то же для заказов дня, journey/daily.js
+//   TRY=файл.js node tools/balance/balance.js     посчитать черновики вместо levels.js
 //
 // Запас бросков уровня — это квантиль: берём столько, чтобы средний игрок
 // проходил долю попыток, записанную в уровне как pass.
@@ -105,7 +105,7 @@ function report() {
   console.log("прогонов: " + res[Object.keys(res)[0]].middle.length + " на бота, " + ((Date.now() - t0)/1000).toFixed(0) + " с");
   const out = arg("json"); if (out) fs.writeFileSync(out, JSON.stringify(rows));
   if (WRITE) {
-    const name = process.env.DAILY ? "daily.js" : "levels.js", f = path.join(__dirname, "..", "journey", name);
+    const name = process.env.DAILY ? "daily.js" : "levels.js", f = path.join(__dirname, "..", "..", "journey", name);
     let n = -1; const by = Object.fromEntries(rows.map(r => [r.l, r]));
     fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace(/drops:\d+(, stars:\[[^\]]*\])?/g, (m, stars) => {
       const r = by[++n]; return r ? `drops:${r.N}` + (stars ? `, stars:[${r.stars.join(",")}]` : "") : m;

@@ -1,6 +1,6 @@
 /* Офлайн-кэш: после первой загрузки игра работает без сети.
    Версию бампать при изменении файлов, иначе телефон отдаст старую копию. */
-const CACHE = "fruitjug-v10";
+const CACHE = "fruitjug-v11";
 const ASSETS = [
   "./",
   "./index.html",
@@ -11,19 +11,19 @@ const ASSETS = [
   "./journey/art.js",
   "./journey/ui.js",
   "./manifest.webmanifest",
-  "./icon-192.png",
-  "./icon-512.png",
-  "./icon-maskable-512.png",
-  "./img/cherry.png",
-  "./img/strawberry.png",
-  "./img/lime.png",
-  "./img/orange.png",
-  "./img/dragon.png",
-  "./img/pineapple.png",
-  "./img/watermelon.png",
-  "./scene/background.jpg",
-  "./scene/jug-back.png",
-  "./scene/jug-front.png"
+  "./images/icons/icon-192.png",
+  "./images/icons/icon-512.png",
+  "./images/icons/icon-maskable-512.png",
+  "./images/fruits/cherry.png",
+  "./images/fruits/strawberry.png",
+  "./images/fruits/lime.png",
+  "./images/fruits/orange.png",
+  "./images/fruits/dragon.png",
+  "./images/fruits/pineapple.png",
+  "./images/fruits/watermelon.png",
+  "./images/backgrounds/sunset-bar.jpg",
+  "./images/jug/jug-back.png",
+  "./images/jug/jug-front.png"
 ];
 
 self.addEventListener("install", e => {

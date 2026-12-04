@@ -4,7 +4,7 @@
 // Всё собирается в одну функцию, а не в vm-контекст: там каждое обращение к
 // глобальной переменной идёт через перехватчик, и физика медленнее раз в сто.
 const fs = require("fs"), path = require("path");
-const ROOT = path.join(__dirname, "..");
+const ROOT = path.join(__dirname, "..", "..");
 
 function rng(seed) {                     // mulberry32 — чтобы прогон можно было повторить
   let a = seed >>> 0;
