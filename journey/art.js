@@ -1,4 +1,5 @@
-/* Рисунки «Путешествия», сделанные кодом: лёд, три супер-предмета, сердце и монета.
+/* Рисунки «Путешествия», сделанные кодом: лёд, три супер-предмета, сердце,
+   монета и сундук.
    Предметы печёт в спрайты buildSprites, как ящик. Когда появятся картинки,
    они встанут на место drawItem, остальное не изменится. */
 "use strict";
@@ -218,5 +219,41 @@ function drawCoin(x, y, r){
     ctx.moveTo(-c, -s); ctx.lineTo(c, s);
   }
   ctx.stroke();
+  ctx.restore();
+}
+
+/* ============== СУНДУК ==============
+   r — половина ширины; open — насколько откинута крышка, glow — сила света, 0..1 */
+function drawChest(x, y, r, open, glow){
+  var lw = Math.max(1, r*0.07), top = -r*0.12, i;
+  var wood = ctx.createLinearGradient(0, -r*0.8, 0, r*0.8);
+  wood.addColorStop(0, "#b06a2c"); wood.addColorStop(1, "#6a3610");
+  function gold(px, py, w, h){
+    roundRect(px, py, w, h, r*0.05);
+    ctx.fillStyle = "#ffcf4a"; ctx.fill(); ctx.strokeStyle = "#8a4d05"; ctx.lineWidth = lw*0.7; ctx.stroke();
+  }
+  ctx.save(); ctx.translate(x, y); ctx.lineJoin = "round";
+  if (glow){
+    var g = ctx.createRadialGradient(0, top, 0, 0, top, r*1.8);
+    g.addColorStop(0, "rgba(255,226,120," + 0.8*glow + ")"); g.addColorStop(1, "rgba(255,200,60,0)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, top, r*1.8, 0, 6.283); ctx.fill();
+  }
+  /* крышка: закрытая лежит на коробе, открытая приподнята и видна ниже */
+  ctx.save(); ctx.translate(0, top - open*r*0.42); ctx.scale(1, 1 - 0.4*open);
+  ctx.beginPath(); ctx.moveTo(-r, r*0.05); ctx.lineTo(-r, -r*0.3);
+  ctx.quadraticCurveTo(-r, -r*0.8, -r*0.5, -r*0.8); ctx.lineTo(r*0.5, -r*0.8);
+  ctx.quadraticCurveTo(r, -r*0.8, r, -r*0.3); ctx.lineTo(r, r*0.05); ctx.closePath();
+  ctx.fillStyle = wood; ctx.fill(); ctx.strokeStyle = "#3a1c06"; ctx.lineWidth = lw; ctx.stroke();
+  gold(-r*0.72, -r*0.79, r*0.2, r*0.8); gold(r*0.52, -r*0.79, r*0.2, r*0.8);
+  ctx.restore();
+  if (open > 0){                          /* нутро и монеты */
+    roundRect(-r*0.92, top - open*r*0.42, r*1.84, open*r*0.42 + r*0.1, r*0.06); ctx.fillStyle = "#2a1406"; ctx.fill();
+    for (i=0; i<5; i++) drawCoin((i - 2)*r*0.34, top + (i % 2 ? -0.16 : 0.02)*r*open, r*0.23);
+  }
+  roundRect(-r, top, r*2, r*0.92, r*0.1); ctx.fillStyle = wood; ctx.fill();
+  ctx.strokeStyle = "#3a1c06"; ctx.lineWidth = lw; ctx.stroke();
+  gold(-r*0.72, top + r*0.01, r*0.2, r*0.9); gold(r*0.52, top + r*0.01, r*0.2, r*0.9);
+  gold(-r*0.2, top - r*0.12, r*0.4, r*0.42);
+  ctx.beginPath(); ctx.arc(0, top + r*0.07, r*0.08, 0, 6.283); ctx.fillStyle = "#4a2406"; ctx.fill();
   ctx.restore();
 }

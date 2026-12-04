@@ -18,7 +18,7 @@ function rng(seed) {                     // mulberry32 — чтобы прого
 
 // что из игры нужно снаружи
 const OUT = ["physics", "fire", "makeFruit", "pose", "gapBetween", "topOf", "landingY", "dropX", "reset",
-  "levelStart", "levelCheck", "levelCanDrop", "mixCost", "FRUITS", "SHAPES", "LEVELS", "RECIPES", "CX", "NECK_HW", "BOTTOM_Y",
+  "levelStart", "levelCheck", "levelCanDrop", "mixCost", "FRUITS", "SHAPES", "LEVELS", "DAILY", "RECIPES", "CX", "NECK_HW", "BOTTOM_Y",
   "DANGER_Y", "ICE_REACH", "IT_STAR", "IT_SHAKER", "IT_CHILI", "CHILI_REACH"];
 
 module.exports = function sandbox() {
@@ -36,7 +36,7 @@ module.exports = function sandbox() {
   };
   const read = f => fs.readFileSync(path.join(ROOT, f), "utf8").replace(/\r/g, "");
   const game = [...read("index.html").matchAll(/<script>([\s\S]*?)<\/script>/g)].pop()[1];
-  const src = ["levels", "wallet", "rules", "art", "ui"].map(f => read("journey/" + f + ".js")).join("\n") + "\n" + game + `
+  const src = ["levels", "daily", "wallet", "rules", "art", "ui"].map(f => read("journey/" + f + ".js")).join("\n") + "\n" + game + `
     shatter = burst = pop = ring = clink = sfxDrop = sfxShatter = sfxMelon = function(){};
     return { ${OUT.join(", ")}, get S(){ return S; }, get LV(){ return LV; } };`;
   const G = new Function(...Object.keys(env), src)(...Object.values(env));

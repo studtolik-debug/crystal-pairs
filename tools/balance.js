@@ -5,6 +5,7 @@
 //   node tools/balance.js --write         вписать drops и stars в journey/levels.js
 //   node tools/balance.js --json игры.json       сохранить сыгранные партии
 //   node tools/balance.js --from игры.json --write   другая цель pass без новых партий
+//   node tools/balance.js --daily --write        то же для заказов дня, journey/daily.js
 //   TRY=файл.js node tools/balance.js     посчитать черновики вместо levels.js
 //
 // Запас бросков уровня — это квантиль: берём столько, чтобы средний игрок
@@ -13,8 +14,10 @@ const { Worker, isMainThread, parentPort, workerData } = require("worker_threads
 const fs = require("fs"), path = require("path"), os = require("os");
 const { play, BOTS } = require("./bots");
 
+if (process.argv.includes("--daily")) process.env.DAILY = "1";     // рабочие потоки видят только окружение
 const load = () => {
   const G = require("./sandbox")();
+  if (process.env.DAILY) G.LEVELS = G.DAILY;
   if (process.env.TRY) G.LEVELS = require(path.resolve(process.env.TRY));
   return G;
 };
@@ -102,12 +105,12 @@ function report() {
   console.log("прогонов: " + res[Object.keys(res)[0]].middle.length + " на бота, " + ((Date.now() - t0)/1000).toFixed(0) + " с");
   const out = arg("json"); if (out) fs.writeFileSync(out, JSON.stringify(rows));
   if (WRITE) {
-    const f = path.join(__dirname, "..", "journey", "levels.js");
+    const name = process.env.DAILY ? "daily.js" : "levels.js", f = path.join(__dirname, "..", "journey", name);
     let n = -1; const by = Object.fromEntries(rows.map(r => [r.l, r]));
-    fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace(/drops:\d+, stars:\[[^\]]*\]/g, m => {
-      const r = by[++n]; return r ? `drops:${r.N}, stars:[${r.stars.join(",")}]` : m;
+    fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace(/drops:\d+(, stars:\[[^\]]*\])?/g, (m, stars) => {
+      const r = by[++n]; return r ? `drops:${r.N}` + (stars ? `, stars:[${r.stars.join(",")}]` : "") : m;
     }));
-    console.log("вписано в journey/levels.js");
+    console.log("вписано в journey/" + name);
   }
   process.exit(0);
 }

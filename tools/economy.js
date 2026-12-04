@@ -3,18 +3,21 @@
 // застрять навсегда нельзя.
 //
 //   node tools/balance.js --json balance.json
-//   node tools/economy.js balance.json [--nohelp] [--stuck]
+//   node tools/balance.js --daily --json daily.json
+//   node tools/economy.js balance.json daily.json [--nohelp] [--stuck]
 //
-// Жизни, монеты и подмогу ведёт сам journey/wallet.js, только часы здесь свои.
+// Жизни, монеты, подмогу, заказ дня и сундуки ведёт сам journey/wallet.js, только часы здесь свои.
 // Бот уже сыграл каждый уровень сотни раз, и известно, сколько бросков ему
 // понадобилось. Здесь попытка — случайная запись из этих игр.
 //
 // Уровни 26–100 ещё не придуманы. Прогноз для них: те же партии первого острова,
 // но запас бросков урезан под цель своего острова, а попытка длиннее.
 const fs = require("fs"), path = require("path"), file = f => path.join(__dirname, "..", "journey", f);
-const base = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-const G = new Function(fs.readFileSync(file("levels.js"), "utf8") + "; return { LEVELS, STOP_LEN };")();
-if (base.length !== G.LEVELS.length) { console.error("нужны партии всех уровней: в файле " + base.length + " из " + G.LEVELS.length); process.exit(1); }
+const [base, daily] = [2, 3].map(i => JSON.parse(fs.readFileSync(process.argv[i], "utf8")));
+const G = new Function(["levels.js", "daily.js"].map(f => fs.readFileSync(file(f), "utf8")).join("\n") + "; return { LEVELS, STOP_LEN, STOPS, DAILY };")();
+for (const [a, b, what] of [[base, G.LEVELS, "уровней"], [daily, G.DAILY, "заказов дня"]])
+  if (a.length !== b.length) { console.error(`нужны партии всех ${what}: в файле ${a.length} из ${b.length}`); process.exit(1); }
+daily.forEach(r => { r.N = G.DAILY[r.l].drops; });
 
 const HARDER = [0, .15, .28, .36], FLOOR = .18, LONGER = [1, 1.2, 1.4, 1.5];      // по островам
 const quant = (a, p) => a[Math.max(0, Math.ceil(p*a.length) - 1)] ?? Infinity;
@@ -26,15 +29,19 @@ for (let k = 0; k < 4; k++) for (const r of base) {
 }
 
 // ---- кошелёк игры с нашими часами и нашей памятью вместо localStorage ----
-const MIN = 60000;
+const MIN = 60000, DAY = 1440*MIN;
 let T = 0, mem = {};
-const B = new Function("Date", "storeGet", "storeSet", "LEVELS", "STOP_LEN", fs.readFileSync(file("wallet.js"), "utf8") +
-  "; return { ECON, loadWallet, walletTick, walletLose, walletUndo, walletWin, walletPay, helpDrops, lifeWait, get W(){ return WALLET; } };")(
-  { now: () => T }, k => mem[k] ?? null, (k, v) => { mem[k] = v; return true; }, rows, G.STOP_LEN);
+class Clock extends Date {
+  constructor(...a) { super(...(a.length ? a : [T])); }
+  static now() { return T; }
+}
+const B = new Function("Date", "storeGet", "storeSet", "LEVELS", "STOP_LEN", "STOPS", "DAILY", fs.readFileSync(file("wallet.js"), "utf8") +
+  "; return { ECON, loadWallet, walletTick, walletLose, walletUndo, walletWin, walletPay, helpDrops, lifeWait, today, dayOrder, dayState, dayWait, dayStart, dayWin, chestReady, openChest, get W(){ return WALLET; } };")(
+  Clock, k => mem[k] ?? null, (k, v) => { mem[k] = v; return true; }, rows, G.STOP_LEN, G.STOPS, daily);
 const E = B.ECON;
 
-// допущения: этого в игре ещё нет или знает только живой игрок
-const DAILY = 15, WEEK = 40;                    // заказ дня и каждый седьмой день подряд — итерация 4
+// допущения: это знает только живой игрок
+const DAY_FROM = 10, DAY_TRIES = 4;             // заказ дня: открыт после уровня 10, терпения на столько попыток в день
 const ITEM_SAVES = 3;                           // предмет с собой экономит 2–4 броска, см. план
 const DROP_SEC = 2.8, MENU_SEC = 15;            // темп живого игрока
 // когда и по сколько минут играют за день
@@ -42,14 +49,23 @@ const HABIT = { "раз в день, 15 мин": [[21, 15]], "три раза, �
 const pickOf = a => a[(Math.random()*a.length) | 0];
 
 function life(bot, habit, help) {
-  T = 0; mem = {}; B.loadWallet({});
+  const t0 = new Date(2027, 0, 1 + Math.floor(Math.random()*28)).getTime();       // начать можно в любой день круга
+  T = t0; mem = {}; B.loadWallet({});
   const W = B.W;
-  let l = 0, waits = 0, play = 0, earned = E.start, spent = 0;
+  let l = 0, waits = 0, play = 0, earned = E.start, spent = 0, days = 0, dayWins = 0, dayTries = 0, dayPay = 0, prog = {}, chests = 0;
   const tries = rows.map(() => 0), stars = rows.map(() => 0), isl = [];
   for (let day = 0; day < 120 && l < rows.length; day++) {
-    const bonus = DAILY + (day % 7 === 6 ? WEEK : 0); W.coins += bonus; earned += bonus;
+    let left = l >= DAY_FROM ? DAY_TRIES : 0;
+    if (left) days++;
     for (const [h, len] of habit) {
-      T = Math.max(T, (day*1440 + h*60)*MIN); const end = T + len*MIN;
+      T = Math.max(T, t0 + day*DAY + h*60*MIN); const end = T + len*MIN;
+      for (; left && T < end; left--) {           // сначала заказ дня: он не стоит жизней
+        const t = B.today(); B.dayStart(t);
+        const r = B.dayOrder(t), u = pickOf(r.used[bot]) ?? Infinity, N = r.N + (help ? B.helpDrops(0) : 0);
+        const m = (Math.min(u, N)*DROP_SEC + MENU_SEC)/60; T += m*MIN; play += m; dayTries++;
+        if (u > N) { B.walletLose(0); continue; }
+        const c = B.dayWin(t); earned += c; dayPay += c; dayWins++; left = 0; break;
+      }
       while (T < end && l < rows.length) {
         B.walletTick();
         if (!W.lives) { waits++; break; }
@@ -67,19 +83,32 @@ function life(bot, habit, help) {
         if (!ok) continue;
         stars[l] = u <= r.stars[0] ? 3 : u <= r.stars[1] ? 2 : 1;
         earned += B.walletWin(n, 0, stars[l]); l++;
+        prog[n] = { s: stars[l-1] };
+        if (l % G.STOP_LEN === 0) { const c = B.openChest(prog, l/G.STOP_LEN - 1); earned += c; chests += c > 0; }
         if (l % 25 === 0) isl.push({ day: day + 1, play, coins: W.coins, earned, spent, waits });
       }
     }
   }
-  return { isl, tries, stars };
+  return { isl, tries, stars, days, dayWins, dayTries, dayPay, chests };
 }
 const avg = a => a.reduce((x, y) => x + y, 0)/a.length;
 const q = (a, p) => a.slice().sort((x, y) => x - y)[Math.floor(p*(a.length - 1))];
 const RU = { blind: "бросает наугад", novice: "новичок", middle: "средний", master: "мастер" }, N = 3000;
 const help = !process.argv.includes("--nohelp");
+const p3 = (r, b) => r.used[b].filter(u => (u ?? Infinity) <= r.stars[0]).length/r.used[b].length;
+
+// ---- сундуки: сколько лишних побед и попыток стоит собрать все звёзды остановки ----
+if (!process.argv.includes("--stuck")) {
+  console.log(`Сундук (${E.chest} монет): сколько попыток уйдёт на все 15 звёзд остановки`);
+  for (const b in RU) console.log("  " + RU[b] + ": " + G.STOPS.map((s, k) =>
+    Math.round(rows.slice(k*G.STOP_LEN, (k + 1)*G.STOP_LEN).reduce((sum, r) => sum + 1/Math.max(1e-3, p3(r, b)), 0))).join(", "));
+}
 if (!process.argv.includes("--stuck")) for (const hn in HABIT) for (const b in RU) {
   const R = Array.from({ length: N }, () => life(b, HABIT[hn], help));
   console.log(`\n${RU[b]}, ${hn}${help ? "" : ", без подмоги"}`);
+  const per = f => avg(R.map(x => x.days ? f(x)/x.days : 0));
+  console.log(`  заказ дня: выполнен в ${Math.round(100*per(x => x.dayWins))}% дней, попыток в день ${per(x => x.dayTries).toFixed(1)}, монет в день ${per(x => x.dayPay).toFixed(0)}`
+    + ` | сундуков с первых побед: ${avg(R.map(x => x.chests)).toFixed(1)}`);
   for (let k = 0; k < 4; k++) {
     const on = R.filter(x => x.isl[k]), d = f => avg(on.map(x => f(x.isl[k]) - (k ? f(x.isl[k-1]) : 0)));
     const tr = i => R.map(x => x.tries[i]), from = 25*k, ids = Array.from({ length: 25 }, (_, i) => from + i);
@@ -95,11 +124,12 @@ const bad = [];
 // 1. Жизнь всегда возвращается не позже чем через lifeMs, что бы ни случилось с
 //    часами и с записью: игру закрывают, время переводят, данные портятся.
 const JUNK = ["", "null", "{", "[]", "5", "{\"lives\":-3,\"coins\":-50,\"at\":1e18}", "{\"lives\":\"x\",\"at\":null,\"fails\":7}",
-  "{\"lives\":0,\"at\":-1}", "{\"lives\":0.4,\"coins\":1e99,\"fails\":{\"3\":-2,\"4\":1e9}}"];
+  "{\"lives\":0,\"at\":-1}", "{\"day\":{\"last\":1e9,\"n\":-4,\"on\":\"x\"},\"chests\":7}", "{\"day\":null,\"chests\":{\"0\":1,\"99\":1}}", "{\"lives\":0.4,\"coins\":1e99,\"fails\":{\"3\":-2,\"4\":1e9}}"];
 const rnd = n => Math.floor(Math.random()*n), EVENTS = 300000, seen = {};
 T = 1.8e12; mem = {}; B.loadWallet({});
 for (let i = 0; i < EVENTS && bad.length < 5; i++) {
-  const n = 1 + rnd(25), ev = ["проигрыш", "проигрыш", "проигрыш", "+5 бросков", "победа", "покупка", "прошло время", "часы назад", "часы вперёд", "закрыли", "порча"][rnd(11)];
+  const n = 1 + rnd(25), had = B.W.coins, ev = ["проигрыш", "проигрыш", "проигрыш", "+5 бросков", "победа", "покупка", "прошло время", "часы назад", "часы вперёд", "закрыли", "порча",
+    "заказ дня", "заказ дня", "проигран заказ дня", "сундук"][rnd(15)];
   seen[ev] = (seen[ev] || 0) + 1;
   B.walletTick();
   if (ev === "проигрыш") { if (B.W.lives) B.walletLose(n); }
@@ -107,15 +137,38 @@ for (let i = 0; i < EVENTS && bad.length < 5; i++) {
   else if (ev === "победа") B.walletWin(n, rnd(4), 1 + rnd(3));
   else if (ev === "покупка") B.walletPay(E.item);
   else if (ev === "прошло время") T += rnd(40*MIN);
-  else if (ev === "часы назад") T = Math.max(0, T - rnd(3*365*1440)*MIN);      // раньше 1970 года часов не бывает
+  else if (ev === "часы назад") T = Math.max(2*DAY, T - rnd(3*365*1440)*MIN);  // раньше 1970 года часов не бывает ни в каком поясе
   else if (ev === "часы вперёд") T += rnd(3*365*1440)*MIN;
   else if (ev === "закрыли") { T += rnd(90*MIN); B.loadWallet({}); }
+  else if (ev === "заказ дня") {
+    const t = B.today(), was = B.dayState(); B.dayStart(t);
+    const c = B.dayWin(t), want = was.done ? 0 : E.daily + ((was.n + 1) % 7 ? 0 : E.week);
+    if (c !== want || B.W.coins !== had + want) bad.push(`${ev}: дали ${c} вместо ${want}`);
+    if (!B.dayState().done || B.dayWin(t)) bad.push(ev + ": награду можно взять дважды");
+  }
+  else if (ev === "проигран заказ дня") {
+    const lives = B.W.lives; B.dayStart(B.today()); B.walletLose(0);
+    if (B.W.lives < lives) bad.push(ev + ": отнял жизнь");
+  }
+  else if (ev === "сундук") {
+    const s = rnd(5), p = {}; for (let k = 1; k <= 5; k++) p[s*5 + k] = { s: rnd(12) ? 3 : 2 };
+    const ready = !B.W.chests[s] && Object.values(p).every(x => x.s === 3), c = B.openChest(p, s);
+    if (c !== (ready ? E.chest : 0) || B.openChest(p, s)) bad.push(ev + ": дали " + c);
+  }
   else { mem.fruitJugWallet = JUNK[rnd(JUNK.length)]; B.loadWallet({}); }
   const W = B.W, w = B.lifeWait(1);
   if (!(Number.isInteger(W.lives) && W.lives >= 0 && W.lives <= E.lives)) bad.push(ev + ": жизней " + W.lives);
   if (!(Number.isInteger(W.coins) && W.coins >= 0)) bad.push(ev + ": монет " + W.coins);
   if (!(w >= 0 && w <= E.lifeMs)) bad.push(ev + ": до жизни " + w + " мс");
   for (let k = 1; k <= 25; k++) if (!(B.helpDrops(k) >= 0 && B.helpDrops(k) <= E.helpMax)) bad.push(ev + ": подмога " + B.helpDrops(k));
+  if (!(B.helpDrops(0) >= 0 && B.helpDrops(0) <= E.helpMax)) bad.push(ev + ": подмога в заказе дня " + B.helpDrops(0));
+  if (B.dayState().done) {                      // следующий заказ приходит точно в обещанное время
+    const keep = T, wait = B.dayWait();
+    if (!(wait > 0 && wait <= 2*DAY + 60*MIN)) bad.push(ev + ": до заказа дня " + wait + " мс");
+    T += wait - 1000; if (!B.dayState().done) bad.push(ev + ": заказ дня пришёл раньше срока");
+    T += 1000; if (B.dayState().done) bad.push(ev + ": заказ дня не пришёл в срок");
+    T = keep;
+  }
   if (w) {                                      // закрыли игру и открыли ровно через обещанное время
     const keep = [T, mem.fruitJugWallet];
     T += w; B.loadWallet({});
@@ -123,7 +176,7 @@ for (let i = 0; i < EVENTS && bad.length < 5; i++) {
     [T, mem.fruitJugWallet] = keep; B.loadWallet({});
   }
 }
-console.log(`\nЖизни: ${EVENTS} случайных событий (${Object.keys(seen).join(", ")}), самое долгое ожидание — ${E.lifeMs/MIN} мин`);
+console.log(`\nЖизни и заказ дня: ${EVENTS} случайных событий (${Object.keys(seen).join(", ")}), самое долгое ожидание — ${E.lifeMs/MIN} мин`);
 
 // 2. Каждый уровень рано или поздно пройдёт даже тот, кто бросает наугад и не
 //    тратит ни монеты. «Ещё хуже» — ему же нужно на четверть больше бросков.
