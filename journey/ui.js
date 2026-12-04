@@ -316,7 +316,6 @@ var HINTS = {
   ],
   12: [{ t: "Карамболу теперь можно взять за монеты: она слева от кувшина. Передумали — нажмите ещё раз",
          when: function(){ return WALLET.coins >= ECON.item || LV.hand; }, done: function(){ return LV.gone.star || S.drops > 6; } }],
-  14: [{ t: "Теперь падают и апельсины: до драгонфрукта один шаг", done: function(){ return S.drops > 5; } }],
   16: [
     { t: "Шейкер — подарок. Бросьте его куда угодно: следующий коктейль он смешает сам",
       when: function(){ return S.queue[0] === IT_SHAKER; }, done: function(){ return LV.used[IT_SHAKER] > 0; } },

@@ -29,6 +29,9 @@ var STOP_LEN = 5;
 
 /* pool   — мешок: сколько фруктов каждой ступени в одном мешке, [—, вишня, клубника, ...]
    orders — заказы: [рецепт, сколько]
+            С 6-го уровня самый крупный фрукт заказа сверху не падает: его надо
+            вырастить. Иначе коктейль собирается сам, одним удачным броском.
+            За этим следит tools/balance.js.
    ice    — замороженные фрукты на старте: [ступень, сдвиг от оси кувшина, слоёв льда]
    items  — супер-предметы по очереди, один на каждый every-й бросок
    pass   — какая доля попыток среднего игрока должна удаваться (цель для расчёта)
@@ -42,27 +45,27 @@ var LEVELS = [
   { pass:.92, pool:[0,2,2,1],   orders:[["splash",2],["coral",2]], drops:23, stars:[16,18] },
   { pass:.82, pool:[0,2,2,1],   orders:[["coral",2],["sunrise",2],["lemonade",2]], drops:28, stars:[25,26] },
   /* ---- Ледяная бухта: замороженные фрукты ---- */
-  { pass:.92, pool:[0,2,2,1],   orders:[["splash",2],["sunrise",1]], ice:[[3,-50,1],[3,50,1]], drops:16, stars:[8,10] },
-  { pass:.88, pool:[0,2,2,1],   orders:[["sunrise",2],["coral",2]], ice:[[4,0,1],[2,-80,1],[2,80,1]], drops:23, stars:[14,15] },
-  { pass:.82, pool:[0,3,2,2],   orders:[["citrus",3],["lemonade",2]], ice:[[4,-60,1],[4,60,1],[1,0,1]], drops:21, stars:[14,16] },
-  { pass:.78, pool:[0,3,2,2],   orders:[["citrus",2],["sunrise",2],["coral",1]], ice:[[3,-90,1],[3,-25,1],[3,40,1],[3,100,1]], drops:25, stars:[18,20] },
-  { pass:.68, pool:[0,2,2,2], orders:[["citrus",4],["sunrise",1]], ice:[[4,0,1],[3,-85,1],[3,85,1],[2,-45,1],[2,45,1]], drops:20, stars:[17,18] },
+  { pass:.92, pool:[0,2,3], orders:[["splash",3],["sunrise",2]], ice:[[3,-50,1],[3,50,1]], drops:16, stars:[8,10] },
+  { pass:.88, pool:[0,2,2,1], orders:[["sunrise",3],["coral",3]], ice:[[4,0,1],[2,-80,1],[2,80,1]], drops:23, stars:[14,15] },
+  { pass:.82, pool:[0,3,2,2], orders:[["citrus",4],["coral",3]], ice:[[4,-60,1],[4,60,1],[1,0,1]], drops:21, stars:[14,16] },
+  { pass:.78, pool:[0,3,2,2], orders:[["citrus",3],["sunrise",3],["coral",2]], ice:[[3,-90,1],[3,-25,1],[3,40,1],[3,100,1]], drops:25, stars:[18,20] },
+  { pass:.68, pool:[0,2,2,2], orders:[["citrus",6],["sunrise",2]], ice:[[4,0,1],[3,-85,1],[3,85,1],[2,-45,1],[2,45,1]], drops:20, stars:[17,18] },
   /* ---- Роща карамболы: первый супер-предмет ---- */
-  { pass:.92, pool:[0,3,2,2],   orders:[["kiss",1],["citrus",2]], items:["star"], every:6, drops:25, stars:[15,19] },
-  { pass:.85, pool:[0,2,3,2],   orders:[["flamingo",2],["sunrise",2]], items:["star"], every:8, drops:30, stars:[21,22] },
-  { pass:.80, pool:[0,2,3,2],   orders:[["flamingo",2],["coral",2],["citrus",1]], items:["star"], every:9, ice:[[4,-60,1],[4,60,1]], drops:27, stars:[18,21] },
-  { pass:.75, pool:[0,2,2,2,1], orders:[["jungle",2],["citrus",2],["lemonade",2]], items:["star"], every:10, ice:[[3,-70,1],[5,10,1]], drops:25, stars:[17,20] },
-  { pass:.62, pool:[0,2,2,2,1], orders:[["jungle",2],["kiss",1],["sunrise",3]], items:["star"], every:10, ice:[[4,-90,1],[2,-20,1],[4,50,1]], drops:24, stars:[19,21] },
+  { pass:.92, pool:[0,2,2,2], orders:[["kiss",2],["citrus",3]], items:["star"], every:6, drops:25, stars:[15,19] },
+  { pass:.85, pool:[0,2,3,2], orders:[["flamingo",3],["sunrise",3]], items:["star"], every:8, drops:30, stars:[21,22] },
+  { pass:.80, pool:[0,2,3,2], orders:[["flamingo",3],["coral",3],["citrus",2]], items:["star"], every:9, ice:[[4,-60,1],[4,60,1]], drops:27, stars:[18,21] },
+  { pass:.75, pool:[0,2,2,2], orders:[["jungle",2],["citrus",3],["coral",3]], items:["star"], every:10, ice:[[3,-70,1],[5,10,1]], drops:25, stars:[17,20] },
+  { pass:.62, pool:[0,2,2,2], orders:[["jungle",2],["kiss",2],["sunrise",4]], items:["star"], every:10, ice:[[4,-90,1],[2,-20,1],[4,50,1]], drops:24, stars:[19,21] },
   /* ---- Бар «Шейкер»: шейкер и рецепты из трёх фруктов ---- */
-  { pass:.90, pool:[0,2,2,2,1], orders:[["carnival",3]], items:["shaker"], every:7, drops:30, stars:[15,20] },
-  { pass:.82, pool:[0,2,2,2,1], orders:[["carnival",2],["jungle",2]], items:["shaker"], every:9, ice:[[3,-80,1],[2,0,1],[3,80,1]], drops:22, stars:[18,20] },
-  { pass:.76, pool:[0,3,2,2,1], orders:[["sunset",2],["carnival",2]], items:["shaker","star"], every:9, ice:[[4,-60,1],[4,60,1]], drops:27, stars:[19,22] },
-  { pass:.70, pool:[0,2,2,2,1], orders:[["sunset",1],["jungle",1],["flamingo",2]], items:["shaker","star"], every:10, ice:[[5,-50,1],[3,50,1],[1,100,1]], drops:24, stars:[18,20] },
-  { pass:.58, pool:[0,2,2,2,1], orders:[["carnival",2],["storm",1],["kiss",1]], items:["shaker","star"], every:9, ice:[[4,-95,1],[3,-10,1],[4,75,1]], drops:23, stars:[16,19] },
+  { pass:.90, pool:[0,2,3,2], orders:[["carnival",5]], items:["shaker"], every:7, drops:30, stars:[15,20] },
+  { pass:.82, pool:[0,2,2,2], orders:[["carnival",3],["jungle",3]], items:["shaker"], every:9, ice:[[3,-80,1],[2,0,1],[3,80,1]], drops:22, stars:[18,20] },
+  { pass:.76, pool:[0,2,2,2], orders:[["sunset",3],["carnival",3]], items:["shaker","star"], every:9, ice:[[4,-60,1],[4,60,1]], drops:27, stars:[19,22] },
+  { pass:.70, pool:[0,2,2,2], orders:[["sunset",2],["jungle",2],["flamingo",2]], items:["shaker","star"], every:10, ice:[[5,-50,1],[3,50,1],[1,100,1]], drops:24, stars:[18,20] },
+  { pass:.58, pool:[0,2,2,2], orders:[["carnival",3],["storm",2],["kiss",2]], items:["shaker","star"], every:9, ice:[[4,-95,1],[3,-10,1],[4,75,1]], drops:23, stars:[16,19] },
   /* ---- Терраса заката: двойной лёд, перец и всё вместе ---- */
-  { pass:.88, pool:[0,2,2,2,1], orders:[["citrus",2],["jungle",1]], items:["chili"], every:6, ice:[[3,-90,2],[4,-20,2],[3,60,2]], drops:15, stars:[10,11] },
-  { pass:.78, pool:[0,2,2,2,1], orders:[["storm",2],["coral",2]], items:["chili","star"], every:9, ice:[[4,-80,2],[5,10,2],[2,90,2]], drops:32, stars:[16,23] },
-  { pass:.72, pool:[0,2,2,2,1], orders:[["gold",1],["carnival",2]], items:["shaker","star"], every:9, ice:[[5,-60,1],[5,60,1]], drops:22, stars:[15,17] },
-  { pass:.66, pool:[0,2,3,2,1], orders:[["gold",1],["storm",1],["flamingo",2]], items:["chili","shaker","star"], every:8, ice:[[4,-100,2],[5,-15,1],[4,80,2]], drops:25, stars:[21,22] },
-  { pass:.50, pool:[0,2,2,2,1], orders:[["gold",2],["carnival",2]], items:["star","shaker","chili"], every:8, ice:[[5,-70,2],[4,0,2],[5,70,2]], drops:24, stars:[14,20] }
+  { pass:.88, pool:[0,2,2,2], orders:[["citrus",4],["jungle",2]], items:["chili"], every:6, ice:[[3,-90,2],[4,-20,2],[3,60,2]], drops:15, stars:[10,11] },
+  { pass:.78, pool:[0,2,2,2], orders:[["storm",3],["coral",3]], items:["chili","star"], every:9, ice:[[4,-80,2],[5,10,2],[2,90,2]], drops:32, stars:[16,23] },
+  { pass:.72, pool:[0,2,2,2], orders:[["gold",2],["carnival",4]], items:["shaker","star"], every:9, ice:[[5,-60,1],[5,60,1]], drops:22, stars:[15,17] },
+  { pass:.66, pool:[0,2,3,2], orders:[["gold",1],["storm",2],["flamingo",2]], items:["chili","shaker","star"], every:8, ice:[[4,-100,2],[5,-15,1],[4,80,2]], drops:25, stars:[21,22] },
+  { pass:.50, pool:[0,2,2,2], orders:[["gold",3],["carnival",3]], items:["star","shaker","chili"], every:8, ice:[[5,-70,2],[4,0,2],[5,70,2]], drops:24, stars:[14,20] }
 ];
