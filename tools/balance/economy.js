@@ -2,9 +2,9 @@
 // игрок упирается в пустые жизни и хватает ли монет. В конце проверяет, что
 // застрять навсегда нельзя.
 //
-//   node tools/balance.js --json balance.json
-//   node tools/balance.js --daily --json daily.json
-//   node tools/economy.js balance.json daily.json [--nohelp] [--stuck]
+//   node tools/balance/balance.js --json balance.json
+//   node tools/balance/balance.js --daily --json daily.json
+//   node tools/balance/economy.js balance.json daily.json [--nohelp] [--stuck]
 //
 // Жизни, монеты, подмогу, заказ дня и сундуки ведёт сам journey/wallet.js, только часы здесь свои.
 // Бот уже сыграл каждый уровень сотни раз, и известно, сколько бросков ему
@@ -12,7 +12,7 @@
 //
 // Уровни 26–100 ещё не придуманы. Прогноз для них: те же партии первого острова,
 // но запас бросков урезан под цель своего острова, а попытка длиннее.
-const fs = require("fs"), path = require("path"), file = f => path.join(__dirname, "..", "journey", f);
+const fs = require("fs"), path = require("path"), file = f => path.join(__dirname, "..", "..", "journey", f);
 const [base, daily] = [2, 3].map(i => JSON.parse(fs.readFileSync(process.argv[i], "utf8")));
 const G = new Function(["levels.js", "daily.js"].map(f => fs.readFileSync(file(f), "utf8")).join("\n") + "; return { LEVELS, STOP_LEN, STOPS, DAILY };")();
 for (const [a, b, what] of [[base, G.LEVELS, "уровней"], [daily, G.DAILY, "заказов дня"]])

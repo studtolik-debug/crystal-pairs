@@ -4,10 +4,14 @@ node_modules/
 /www/
 # только корневые папки: native/android/ с правками нативного кода — в git
 
-# исходники картинок: в игре — уменьшенные копии в img/ и scene/background.jpg
-fruits/
-scene/background.png
+# исходники картинок в полном размере: в игре — уменьшенные копии из images/
+/originals/
+# там же они лежали раньше; слеш в начале обязателен, иначе пропадёт images/fruits/
+/fruits/
+/scene/
 
 # служебное
 .DS_Store
 Thumbs.db
+# предпросмотр в приложении Claude: порт у каждой папки свой
+/.claude/launch.json
