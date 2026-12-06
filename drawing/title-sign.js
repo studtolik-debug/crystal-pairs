@@ -5,7 +5,8 @@
 "use strict";
 
 var TITLE_W = 380;                        /* ширина вывески в игровых единицах */
-var TITLE_SIZE = 38;                      /* размер букв */
+var TITLE_SIZE = 38;                      /* размер букв, если строки помещаются */
+var TITLE_ROOM = 0.78;                    /* сколько ширины доски можно занять: по бокам верёвка и самоцветы */
 /* строки названия: текст, базовая линия от середины доски, цвет, пока нет картинки */
 var TITLE_LINES = [["Фруктовый", -8, "#ffe9a8"], ["кувшин", 36, "#ffb3c8"]];
 var TITLE_SIGN = null;
@@ -19,11 +20,21 @@ function drawTitleSign(cx, cy){
 }
 /* Пока картинки нет: прежняя табличка кодом и цветные буквы с обводкой. */
 function drawTitlePlain(cx, cy){
+  var k = titleScale(352);
   sign(cx - 176, cy - 56, 352, 112);
   for (var i=0; i<TITLE_LINES.length; i++){
     var L = TITLE_LINES[i];
-    outlined(L[0], cx, cy + L[1], TITLE_SIZE, L[2], TITLE_FONT);
+    outlined(L[0], cx, cy + L[1]*k, TITLE_SIZE*k, L[2], TITLE_FONT);
   }
+}
+/* во сколько раз уменьшить название, чтобы самая длинная строка уместилась на доске ширины w */
+function titleScale(w){
+  ctx.save();
+  ctx.font = "700 " + TITLE_SIZE + "px " + TITLE_FONT;
+  var m = 0;
+  for (var i=0; i<TITLE_LINES.length; i++) m = Math.max(m, ctx.measureText(TITLE_LINES[i][0]).width);
+  ctx.restore();
+  return Math.min(1, w*TITLE_ROOM/m);
 }
 
 /* слой размером w×h игровых единиц в разрешении экрана; fn рисует в него */
@@ -36,10 +47,10 @@ function carveLayer(w, h, fn){
   return c;
 }
 function bakeTitleSign(){
-  var w = TITLE_W, h = w*PIC.sign.height/PIC.sign.width;
+  var w = TITLE_W, h = w*PIC.sign.height/PIC.sign.width, k = titleScale(w);
   function letters(g, dy, color){
-    g.font = "700 " + TITLE_SIZE + "px " + TITLE_FONT; g.textAlign = "center"; g.fillStyle = color;
-    for (var i=0; i<TITLE_LINES.length; i++) g.fillText(TITLE_LINES[i][0], w/2, h/2 + TITLE_LINES[i][1] + dy);
+    g.font = "700 " + TITLE_SIZE*k + "px " + TITLE_FONT; g.textAlign = "center"; g.fillStyle = color;
+    for (var i=0; i<TITLE_LINES.length; i++) g.fillText(TITLE_LINES[i][0], w/2, h/2 + TITLE_LINES[i][1]*k + dy);
   }
   /* тень от верхнего края бороздки: всё, кроме букв, сдвинутых вниз на dy */
   function lip(dy){
