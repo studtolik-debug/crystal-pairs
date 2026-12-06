@@ -2,13 +2,15 @@
    Всё, что вызывается отсюда, должно быть подключено раньше. */
 "use strict";
 
-installItems();                     /* карамбола, шейкер и перец «Путешествия» */
-buildSprites();
-buildScene();
-fitView(true);                      /* размер канвы, полосы фона, раскладка панелей и лестница */
-loadFruitArt();
-loadSceneArt();
-uiStart();                          /* кувшин для меню и сохранённый прогресс */
-requestAnimationFrame(frame);
+whenFontsReady(function(){          /* иначе надписи на ящике и лестнице выйдут запасным шрифтом */
+  installItems();                   /* карамбола, шейкер и перец «Путешествия» */
+  buildSprites();
+  buildScene();
+  fitView(true);                    /* размер канвы, полосы фона, раскладка панелей и лестница */
+  loadFruitArt();
+  loadSceneArt();
+  uiStart();                        /* кувшин для меню и сохранённый прогресс */
+  requestAnimationFrame(frame);
 
-window.addEventListener("resize", function(){ fitView(false); });
+  window.addEventListener("resize", function(){ fitView(false); });
+});

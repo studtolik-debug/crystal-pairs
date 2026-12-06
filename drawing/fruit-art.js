@@ -316,7 +316,7 @@ function drawCrate(r){
   ctx.strokeStyle = "rgba(60,30,8,.7)"; ctx.lineWidth = 1;
   for (var i=1;i<3;i++){ ctx.beginPath(); ctx.moveTo(-w/2, top + h*i/3); ctx.lineTo(w/2, top + h*i/3); ctx.stroke(); }
   ctx.fillStyle = "#ffe07a";
-  ctx.font = "700 " + Math.round(r*0.62) + "px \"Trebuchet MS\", system-ui, sans-serif";
+  ctx.font = "700 " + Math.round(r*0.62) + "px " + UI_FONT;
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.lineWidth = 3; ctx.strokeStyle = "#4a2a0c";
   ctx.strokeText("+" + CRATE_BONUS, 0, top + h*0.55);
