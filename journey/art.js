@@ -7,11 +7,11 @@
 
 /* ============== ЛЁД ==============
    Картинка: кубик со стороной чуть больше тела фрукта, середина полупрозрачная.
-   Всё, что торчит из кубика (хвостик, листья), спрятано. Двойной лёд — тот же
-   кубик дважды, середина мутнее. */
+   Всё, что торчит из кубика (хвостик, листья), спрятано. Двойной и тройной лёд —
+   тот же кубик два и три раза, середина мутнее. */
 var ICE_FIT = 1.04;                       /* полсторона кубика в радиусах тела */
 function drawFrozen(g, r, glow){
-  var s = SHAPES[g.tier].R*ICE_FIT, n = Math.min(2, g.ice);
+  var s = SHAPES[g.tier].R*ICE_FIT, n = Math.min(3, g.ice);
   ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(g.angle);
   ctx.save(); roundRect(-s, -s, s*2, s*2, s*0.22); ctx.clip();
   drawFruit(g.tier, 0, 0, r, 0, 1, glow);
@@ -21,11 +21,11 @@ function drawFrozen(g, r, glow){
 }
 /* Пока картинки нет — гранёный многоугольник, описанный вокруг тела фрукта:
    граней десять, каждая касается тела. Фрукт внутри видно. У двойного льда
-   толстая кромка. */
+   толстая кромка, у тройного кромка ещё толще и две каймы внутри. */
 var ICE_SPR = {};
 function drawIce(g){
-  var key = g.tier + "x" + Math.min(2, g.ice);
-  var sp = ICE_SPR[key] || (ICE_SPR[key] = iceSprite(g.tier, Math.min(2, g.ice)));
+  var key = g.tier + "x" + Math.min(3, g.ice);
+  var sp = ICE_SPR[key] || (ICE_SPR[key] = iceSprite(g.tier, Math.min(3, g.ice)));
   ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(g.angle);
   ctx.drawImage(sp.cv, -sp.b/2, -sp.b/2, sp.b, sp.b);
   ctx.restore();
@@ -35,7 +35,7 @@ function iceSprite(tier, layers){
   for (i=0; i<N; i++){
     var a = (i + 0.25)/N*6.2832, m = 0;
     for (k=0; k<sh.c.length; k++) m = Math.max(m, sh.c[k][0]*Math.cos(a) + sh.c[k][1]*Math.sin(a) + sh.c[k][2]);
-    h.push([a, m + (layers > 1 ? 4 : 1)]);
+    h.push([a, m + [0, 1, 4, 7][layers]]);
   }
   for (i=0; i<N; i++){                    /* вершина — пересечение соседних граней */
     var p = h[i], q = h[(i+1)%N], d = Math.sin(q[0] - p[0]);
@@ -50,9 +50,9 @@ function iceSprite(tier, layers){
   return { b: box, cv: spriteCanvas(box, function(){
     path(1);
     var g = ctx.createLinearGradient(-sh.hw, -sh.top, sh.hw, sh.bot);
-    g.addColorStop(0, "rgba(205,242,255," + (layers > 1 ? 0.74 : 0.62) + ")");
-    g.addColorStop(0.5, "rgba(98,194,250," + (layers > 1 ? 0.4 : 0.36) + ")");
-    g.addColorStop(1, "rgba(36,116,222," + (layers > 1 ? 0.72 : 0.62) + ")");
+    g.addColorStop(0, "rgba(205,242,255," + [0, 0.62, 0.74, 0.82][layers] + ")");
+    g.addColorStop(0.5, "rgba(98,194,250," + [0, 0.36, 0.4, 0.5][layers] + ")");
+    g.addColorStop(1, "rgba(36,116,222," + [0, 0.62, 0.72, 0.8][layers] + ")");
     ctx.fillStyle = g; ctx.fill();
     /* скосы: грани сверху слева светлые, снизу справа тёмные */
     for (var j=0; j<N; j++){
@@ -65,9 +65,12 @@ function iceSprite(tier, layers){
       ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(A[0]*IN, A[1]*IN); ctx.stroke();
     }
     path(IN); ctx.strokeStyle = "rgba(255,255,255,.45)"; ctx.lineWidth = 1; ctx.stroke();
-    path(1); ctx.strokeStyle = "rgba(240,252,255,.95)"; ctx.lineWidth = layers > 1 ? 4.5 : 1.8; ctx.stroke();
+    path(1); ctx.strokeStyle = "rgba(240,252,255,.95)"; ctx.lineWidth = [0, 1.8, 4.5, 6.5][layers]; ctx.stroke();
     if (layers > 1){                      /* второй слой — толстая кромка и голубая кайма внутри неё */
       path(0.9); ctx.strokeStyle = "rgba(70,150,230,.7)"; ctx.lineWidth = 2; ctx.stroke();
+    }
+    if (layers > 2){                      /* третий слой — ещё одна кайма, светлая */
+      path(0.82); ctx.strokeStyle = "rgba(225,247,255,.75)"; ctx.lineWidth = 2; ctx.stroke();
     }
     star4(-sh.hw*0.5, -sh.top*0.55, 7, 0.95);
     star4(sh.hw*0.55, sh.bot*0.4, 4.5, 0.8);

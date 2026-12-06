@@ -14,7 +14,6 @@ var SCREEN = "menu";                      /* menu | levels | book | play */
 var PANEL = "";                           /* поверх экрана: intro | pause | win | lose | wait (нет жизней) | day | chest */
 var PANEL_T = 0;                          /* секунд с открытия панели */
 var PANEL_GUARD = 0.35;                   /* сразу после открытия палец, занятый игрой, не должен ничего нажать */
-var UI_FONT = "\"Trebuchet MS\", system-ui, sans-serif";
 var ENDLESS = null;                       /* отложенная партия бесконечной игры */
 
 function uiActive(){ return SCREEN !== "play" || PANEL !== ""; }
@@ -69,11 +68,13 @@ LEVELS.forEach(function(d, i){
     if (!BOOK_LIST.some(function(b){ return b[0] === q[0]; })) BOOK_LIST.push([q[0], i + 1]);
   });
 });
+/* какие предметы приходят на уровне: подарок и очередь */
+function levelItems(def){ return (def.gift ? [def.gift] : []).concat(def.items || []); }
 /* уровень, на котором предмет встречается впервые */
 var ITEM_FROM = {};
-LEVELS.forEach(function(d, i){ (d.items || []).forEach(function(id){ ITEM_FROM[id] = ITEM_FROM[id] || i + 1; }); });
+LEVELS.forEach(function(d, i){ levelItems(d).forEach(function(id){ ITEM_FROM[id] = ITEM_FROM[id] || i + 1; }); });
 function newItems(n, def){
-  return (def.items || []).filter(function(id){ return n ? ITEM_FROM[id] === n : !PROG[ITEM_FROM[id]]; });
+  return levelItems(def).filter(function(id){ return n ? ITEM_FROM[id] === n : !PROG[ITEM_FROM[id]]; });
 }
 
 /* ============== ОТЛАДКА ==============
@@ -334,8 +335,10 @@ var HINTS = {
   21: [
     { t: "Перец — подарок. Он растопит весь лёд рядом, а с остального снимет слой",
       when: function(){ return S.queue[0] === IT_CHILI; }, done: function(){ return LV.used[IT_CHILI] > 0; } },
-    { t: "Этот лёд толще обычного: его нужно расколоть дважды", done: function(){ return LV.thawed > 0 || S.gems.some(function(g){ return g.ice === 1; }); } }
+    { t: "Этот лёд толще обычного: его нужно расколоть трижды", done: function(){ return LV.thawed > 0 || S.gems.some(function(g){ return g.ice && g.ice < 3; }); } }
   ],
+  22: [{ t: "Перец теперь можно взять за монеты: он слева от кувшина. Пока есть лёд",
+         when: function(){ return WALLET.coins >= ECON.item || LV.hand; }, done: function(){ return LV.gone.chili || S.drops > 6; } }],
   23: [{ t: "Для «Солнечного пляжа» нужен ананас. Он выходит из двух драгонфруктов", done: function(){ return hasTier(6) || S.drops > 10; } }]
 };
 function curHint(){
@@ -430,8 +433,7 @@ function kitFor(def){
 }
 /* почему предмет сейчас нельзя взять; пустая строка — можно */
 function kitBar(id){
-  if (id === "star" && !S.gems.some(function(g){ return g.tier <= FRUIT_TOP && !g.dead; })) return "Кувшин ещё пуст";
-  if (id === "chili" && !S.gems.some(function(g){ return g.ice; })) return "Льда больше нет";
+  if (!itemUseful(id)) return id === "chili" ? "Льда больше нет" : "Кувшин ещё пуст";
   return WALLET.coins < ECON.item ? "Не хватает монет" : "";
 }
 function drawKit(){
@@ -491,8 +493,8 @@ function fitText(s, x, y, max, font, color){
   var k = Math.min(1, max/ctx.measureText(s).width);
   ctx.save(); ctx.translate(x, y); ctx.scale(k, k); text(s, 0, 0, font, color); ctx.restore();
 }
-function outlined(s, x, y, size, color){
-  ctx.font = "700 " + size + "px " + UI_FONT; ctx.textAlign = "center";
+function outlined(s, x, y, size, color, family){
+  ctx.font = "700 " + size + "px " + (family || UI_FONT); ctx.textAlign = "center";
   ctx.lineWidth = 3; ctx.strokeStyle = "rgba(40,16,4,.6)"; ctx.strokeText(s, x, y);
   ctx.fillStyle = color; ctx.fillText(s, x, y);
 }
@@ -627,8 +629,8 @@ function drawMenu(){
   if (drawPic("sign", 240, y + 56, 380)){  /* на светлом дереве буквам нужна тёмная тень */
     ctx.shadowColor = "rgba(50,20,2,.95)"; ctx.shadowBlur = 7;
   } else sign(64, y, 352, 112);
-  outlined("Фруктовый", 240, y + 48, 38, "#ffe9a8");
-  outlined("кувшин", 240, y + 92, 38, "#ffb3c8");
+  outlined("Фруктовый", 240, y + 48, 38, "#ffe9a8", TITLE_FONT);
+  outlined("кувшин", 240, y + 92, 38, "#ffb3c8", TITLE_FONT);
   ctx.restore();
   hit(64, y, 352, 112, tapSign);
   if (DEBUG) btn(120, y + 122, 240, 48, "Отладка включена", "нажмите, чтобы выключить", "", function(){ setDebug(false); });

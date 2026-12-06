@@ -163,6 +163,7 @@ images/
   ice/                  кубик льда для замороженных фруктов
   backgrounds/          фоны
   icons/                иконки приложения
+fonts/                  шрифты игры и их лицензии
 docs/                   план игры (journey-plan.md), сборка под Android (android.md)
 tools/
   balance/              подбор сложности уровней и расчёт экономики

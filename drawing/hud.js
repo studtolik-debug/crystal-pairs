@@ -21,10 +21,10 @@ function sign(x, y, w, h){
 function hudBox(x0, label, value, color){
   sign(x0, 0, 112, 52);
   ctx.textAlign = "center";
-  ctx.font = "600 11px \"Trebuchet MS\", system-ui, sans-serif";
+  ctx.font = "600 11px " + UI_FONT;
   ctx.fillStyle = "rgba(255,220,160,.8)";
   ctx.fillText(label, x0 + 56, 16);
-  ctx.font = "700 25px \"Trebuchet MS\", system-ui, sans-serif";
+  ctx.font = "700 25px " + UI_FONT;
   ctx.lineWidth = 3; ctx.strokeStyle = "rgba(40,16,4,.6)";
   ctx.strokeText(value, x0 + 56, 42);
   ctx.fillStyle = color; ctx.fillText(value, x0 + 56, 42);
@@ -49,7 +49,7 @@ function drawHud(){
   drawCocktail(-26, 25, 13);
   var shown = S.cocktails - S.flyers.length, bump = 1 + S.cocktailBump*0.9;
   ctx.translate(10, 33); ctx.scale(bump, bump);
-  ctx.font = "700 20px \"Trebuchet MS\", system-ui, sans-serif";
+  ctx.font = "700 20px " + UI_FONT;
   ctx.textAlign = "center"; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(40,16,4,.6)";
   ctx.strokeText("x" + shown, 0, 0);
   ctx.fillStyle = S.cocktailBump > 0 ? "#ffd6ea" : "#fff"; ctx.fillText("x" + shown, 0, 0);

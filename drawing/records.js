@@ -18,15 +18,15 @@ function drawRecords(){
   panelBg(P.x, P.y, P.w, P.h);
 
   ctx.textAlign = "center";
-  ctx.font = "700 24px \"Trebuchet MS\", system-ui, sans-serif";
+  ctx.font = "700 24px " + UI_FONT;
   ctx.fillStyle = "#fff"; ctx.fillText("Последние партии", 240, P.y + 46);
 
-  ctx.font = "600 12px \"Trebuchet MS\", system-ui, sans-serif";
+  ctx.font = "600 12px " + UI_FONT;
   ctx.fillStyle = "rgba(255,215,160,.75)";
   ctx.fillText(best > 0 ? "лучший результат: " + best : "рекордов пока нет", 240, P.y + 70);
 
   if (!STORAGE_OK){
-    ctx.font = "600 11px \"Trebuchet MS\", system-ui, sans-serif";
+    ctx.font = "600 11px " + UI_FONT;
     ctx.fillStyle = "#ff9aa8";
     ctx.fillText("браузер не даёт сохранять — список живёт до перезагрузки", 240, P.y + 88);
   }
@@ -42,7 +42,7 @@ function drawRecords(){
   ctx.stroke();
 
   if (!hist.length){
-    ctx.font = "600 14px \"Trebuchet MS\", system-ui, sans-serif";
+    ctx.font = "600 14px " + UI_FONT;
     ctx.fillStyle = "rgba(255,215,160,.6)";
     ctx.fillText("Сыграйте партию — она появится здесь", 240, P.y + 250);
     ctx.restore();
@@ -51,7 +51,7 @@ function drawRecords(){
 
   /* при предупреждении о хранилище таблицу сдвигаем ниже, чтобы не наехала на шапку */
   var top = P.y + (STORAGE_OK ? 100 : 116), rowH = 39;
-  ctx.font = "600 10px \"Trebuchet MS\", system-ui, sans-serif";
+  ctx.font = "600 10px " + UI_FONT;
   ctx.fillStyle = "rgba(255,215,160,.5)";
   ctx.textAlign = "left";  ctx.fillText("КОГДА", 74, top - 10);
   ctx.textAlign = "right"; ctx.fillText("ОЧКИ", 406, top - 10);
@@ -67,23 +67,23 @@ function drawRecords(){
       ctx.strokeStyle = "rgba(255,215,94,.35)"; ctx.lineWidth = 1; ctx.stroke();
     }
     ctx.textAlign = "left";
-    ctx.font = "700 13px \"Trebuchet MS\", system-ui, sans-serif";
+    ctx.font = "700 13px " + UI_FONT;
     ctx.fillStyle = isBest ? "#ffe07a" : "rgba(255,230,200,.88)";
     ctx.fillText(fmtDate(r.t), 74, y + 24);
 
-    ctx.font = "600 11px \"Trebuchet MS\", system-ui, sans-serif";
+    ctx.font = "600 11px " + UI_FONT;
     ctx.fillStyle = "rgba(255,215,160,.6)";
     ctx.fillText(r.n + " " + plural(r.n, "фрукт", "фрукта", "фруктов"), 152, y + 24);
 
     drawCocktail(258, y + 18, 9);
-    ctx.font = "700 12px \"Trebuchet MS\", system-ui, sans-serif";
+    ctx.font = "700 12px " + UI_FONT;
     ctx.fillStyle = "#e4ffe0"; ctx.fillText("x" + r.d, 270, y + 24);
 
     drawFruit(0, 306, y + 19, 9, 0, 1, 0);
     ctx.fillStyle = "#ffe9a8"; ctx.fillText("x" + (r.c || 0), 318, y + 24);
 
     ctx.textAlign = "right";
-    ctx.font = "700 19px \"Trebuchet MS\", system-ui, sans-serif";
+    ctx.font = "700 19px " + UI_FONT;
     ctx.fillStyle = isBest ? "#ffe07a" : "#fff";
     ctx.fillText(String(r.s), 406, y + 25);
   }

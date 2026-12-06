@@ -16,7 +16,7 @@ function drawLadderRaw(){
     drawFruitIcon(i+1, cx, cy, r*2.3, 1);
     if (i < TOP-1){
       ctx.globalAlpha = 0.5; ctx.fillStyle = "#ffd9a0";
-      ctx.font = "600 11px system-ui, sans-serif"; ctx.textAlign = "center";
+      ctx.font = "600 11px " + UI_FONT; ctx.textAlign = "center";
       ctx.fillText("›", cx + r + gap/2, cy + 4); ctx.globalAlpha = 1;
     }
     x = cx + r + gap;
@@ -43,7 +43,7 @@ function roundBtn(b, icon){
 }
 function drawSoundBtn(b){
   roundBtn(b, function(){
-    ctx.font = "700 12px system-ui, sans-serif"; ctx.fillStyle = "#ffe0b0"; ctx.textAlign = "center";
+    ctx.font = "700 12px " + UI_FONT; ctx.fillStyle = "#ffe0b0"; ctx.textAlign = "center";
     ctx.fillText(muted ? "OFF" : "ON", 0, 4);
   });
 }
@@ -58,12 +58,12 @@ function drawCounterUi(){
   roundRect(0, 0, B.w, B.h, 12);
   ctx.fillStyle = "rgba(25,12,4,.62)"; ctx.fill();
   ctx.strokeStyle = "rgba(255,210,150,.3)"; ctx.lineWidth = 1.2; ctx.stroke();
-  ctx.font = "600 9px \"Trebuchet MS\", system-ui, sans-serif";
+  ctx.font = "600 9px " + UI_FONT;
   ctx.fillStyle = "rgba(255,220,160,.7)";
   ctx.fillText("СЛЕДУЮЩИЙ", B.w/2, B.h - 6);
   if (!LV || levelHasNext()) drawFruitIcon(S.queue[1], B.w/2, 26, 36, 0.95);
   else {                              /* на уровне после последнего броска фруктов не будет */
-    ctx.font = "700 22px \"Trebuchet MS\", system-ui, sans-serif"; ctx.fillText("—", B.w/2, 34);
+    ctx.font = "700 22px " + UI_FONT; ctx.fillText("—", B.w/2, 34);
   }
   ctx.restore();
 

@@ -1,6 +1,6 @@
 /* Офлайн-кэш: после первой загрузки игра работает без сети.
    Версию бампать при изменении файлов, иначе телефон отдаст старую копию. */
-const CACHE = "fruitjug-v15";
+const CACHE = "fruitjug-v17";
 /* Все файлы игры. По этому же списку tools/build/build-www.js собирает www/. */
 const ASSETS = [
   "./",
@@ -26,6 +26,7 @@ const ASSETS = [
   "./game/input.js",
   "./game/offline.js",
   "./drawing/page.css",
+  "./drawing/fonts.js",
   "./drawing/canvas.js",
   "./drawing/brush.js",
   "./drawing/fruit-art.js",
@@ -56,6 +57,10 @@ const ASSETS = [
   "./images/backgrounds/sunset-bar.jpg",
   "./images/jug/jug-back.png",
   "./images/jug/jug-front.png",
+  "./fonts/stick.woff2",
+  "./fonts/stick-ofl.txt",
+  "./fonts/pangolin.woff2",
+  "./fonts/pangolin-ofl.txt",
   "./images/interface/star.png",
   "./images/interface/star-empty.png",
   "./images/interface/heart.png",
