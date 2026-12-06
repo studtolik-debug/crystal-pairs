@@ -1,6 +1,6 @@
 /* Офлайн-кэш: после первой загрузки игра работает без сети.
    Версию бампать при изменении файлов, иначе телефон отдаст старую копию. */
-const CACHE = "fruitjug-v16";
+const CACHE = "fruitjug-v17";
 /* Все файлы игры. По этому же списку tools/build/build-www.js собирает www/. */
 const ASSETS = [
   "./",
@@ -10,6 +10,7 @@ const ASSETS = [
   "./journey/wallet.js",
   "./journey/rules.js",
   "./journey/art.js",
+  "./journey/pictures.js",
   "./journey/ui.js",
   "./game/constants.js",
   "./game/fruits.js",
@@ -59,7 +60,16 @@ const ASSETS = [
   "./fonts/stick.woff2",
   "./fonts/stick-ofl.txt",
   "./fonts/pangolin.woff2",
-  "./fonts/pangolin-ofl.txt"
+  "./fonts/pangolin-ofl.txt",
+  "./images/interface/star.png",
+  "./images/interface/star-empty.png",
+  "./images/interface/heart.png",
+  "./images/interface/heart-empty.png",
+  "./images/interface/coin.png",
+  "./images/interface/check.png",
+  "./images/interface/lock.png",
+  "./images/interface/sign.png",
+  "./images/ice/cube.png"
 ];
 
 /* reload — брать файлы с сервера, а не из памяти браузера: там могла остаться

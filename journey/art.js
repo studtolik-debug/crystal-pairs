@@ -1,13 +1,27 @@
 /* Рисунки «Путешествия», сделанные кодом: лёд, три супер-предмета, сердце,
-   монета и сундук.
+   монета и сундук. Для льда, сердца и монеты есть картинки (pictures.js):
+   когда они пришли, рисуются они, а рисунки кодом остаются на время загрузки.
    Предметы печёт в спрайты buildSprites, как ящик. Когда появятся картинки,
    они встанут на место drawItem, остальное не изменится. */
 "use strict";
 
 /* ============== ЛЁД ==============
-   Гранёный многоугольник, описанный вокруг тела фрукта: граней десять, каждая
-   касается тела. Фрукт внутри видно. У двойного льда толстая кромка, у тройного
-   кромка ещё толще и две каймы внутри. */
+   Картинка: кубик со стороной чуть больше тела фрукта, середина полупрозрачная.
+   Всё, что торчит из кубика (хвостик, листья), спрятано. Двойной и тройной лёд —
+   тот же кубик два и три раза, середина мутнее. */
+var ICE_FIT = 1.04;                       /* полсторона кубика в радиусах тела */
+function drawFrozen(g, r, glow){
+  var s = SHAPES[g.tier].R*ICE_FIT, n = Math.min(3, g.ice);
+  ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(g.angle);
+  ctx.save(); roundRect(-s, -s, s*2, s*2, s*0.22); ctx.clip();
+  drawFruit(g.tier, 0, 0, r, 0, 1, glow);
+  ctx.restore();
+  for (var i=0; i<n; i++) drawPic("ice", 0, 0, s*2);
+  ctx.restore();
+}
+/* Пока картинки нет — гранёный многоугольник, описанный вокруг тела фрукта:
+   граней десять, каждая касается тела. Фрукт внутри видно. У двойного льда
+   толстая кромка, у тройного кромка ещё толще и две каймы внутри. */
 var ICE_SPR = {};
 function drawIce(g){
   var key = g.tier + "x" + Math.min(3, g.ice);
@@ -179,8 +193,19 @@ function drawChili(r){
 }
 
 /* ============== СЕРДЦЕ И МОНЕТА ============== */
-/* full — насколько сердце полное, 0..1: так видно, сколько осталось ждать жизнь */
+/* full — насколько сердце полное, 0..1: так видно, сколько осталось ждать жизнь.
+   Красное сердце на картинке наливается снизу поверх тёмного. */
 function drawHeart(x, y, r, full){
+  if (PIC.heart && PIC.heartEmpty){
+    var w = r*2.3, h = w*PIC.heart.height/PIC.heart.width;
+    drawPic("heartEmpty", x, y, w);
+    if (full > 0){
+      ctx.save(); ctx.beginPath(); ctx.rect(x - w/2, y + h/2 - h*full, w, h*full); ctx.clip();
+      drawPic("heart", x, y, w);
+      ctx.restore();
+    }
+    return;
+  }
   function path(){
     ctx.beginPath(); ctx.moveTo(0, r*0.98);
     ctx.bezierCurveTo(-r*0.45, r*0.6, -r*1.12, r*0.15, -r*1.12, -r*0.36);
@@ -210,6 +235,7 @@ function drawHeart(x, y, r, full){
 }
 /* монета с долькой апельсина */
 function drawCoin(x, y, r){
+  if (drawPic("coin", x, y, r*2.15)) return;
   ctx.save(); ctx.translate(x, y);
   var g = ctx.createLinearGradient(-r, -r, r, r);
   g.addColorStop(0, "#fff3ae"); g.addColorStop(0.5, "#ffc933"); g.addColorStop(1, "#c97c0a");

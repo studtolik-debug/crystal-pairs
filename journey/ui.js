@@ -476,6 +476,7 @@ function drawMix(mix, x, y, size){
   }
 }
 function tick(x, y, r){
+  if (drawPic("check", x, y, r*2.3)) return;
   ctx.save();
   ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fillStyle = "#4da83a"; ctx.fill();
   ctx.strokeStyle = "#fff"; ctx.lineWidth = r*0.28; ctx.lineCap = ctx.lineJoin = "round";
@@ -498,6 +499,7 @@ function outlined(s, x, y, size, color, family){
   ctx.fillStyle = color; ctx.fillText(s, x, y);
 }
 function star5(x, y, r, on){
+  if (drawPic(on ? "star" : "starEmpty", x, y - r*0.08, r*2.05)) return;
   ctx.beginPath();
   for (var i=0; i<10; i++){
     var a = -Math.PI/2 + i*Math.PI/5, q = i % 2 ? r*0.5 : r;
@@ -510,6 +512,7 @@ function star5(x, y, r, on){
 }
 function starRow(x, y, r, n){ for (var i=0; i<3; i++) star5(x + (i-1)*r*2.15, y, r, i < n); }
 function lock(x, y, s){
+  if (drawPic("lock", x, y + 2*s, 23*s)) return;
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   ctx.strokeStyle = "rgba(255,220,170,.5)"; ctx.lineWidth = 2.6;
   ctx.beginPath(); ctx.arc(0, -3, 5.5, Math.PI, 0); ctx.lineTo(5.5, 1); ctx.moveTo(-5.5, -3); ctx.lineTo(-5.5, 1); ctx.stroke();
@@ -622,9 +625,13 @@ function drawMenu(){
   /* вывеска на верёвках */
   ctx.strokeStyle = "rgba(200,160,100,.9)"; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(110, -OY); ctx.lineTo(110, y + 8); ctx.moveTo(370, -OY); ctx.lineTo(370, y + 8); ctx.stroke();
-  sign(64, y, 352, 112);
+  ctx.save();
+  if (drawPic("sign", 240, y + 56, 380)){  /* на светлом дереве буквам нужна тёмная тень */
+    ctx.shadowColor = "rgba(50,20,2,.95)"; ctx.shadowBlur = 7;
+  } else sign(64, y, 352, 112);
   outlined("Фруктовый", 240, y + 48, 38, "#ffe9a8", TITLE_FONT);
   outlined("кувшин", 240, y + 92, 38, "#ffb3c8", TITLE_FONT);
+  ctx.restore();
   hit(64, y, 352, 112, tapSign);
   if (DEBUG) btn(120, y + 122, 240, 48, "Отладка включена", "нажмите, чтобы выключить", "", function(){ setDebug(false); });
 
@@ -790,7 +797,9 @@ function levelTile(n, x, y, w, h, cur){
     starRow(x + w/2, y + h*0.78, 9, p ? p.s : 0);
     hit(x, y, w, h, tap(function(){ playLevel(n); }), now ? "main" : "");
   } else {
+    ctx.globalAlpha = 0.85;               /* замок ярче бледной плитки */
     lock(x + w/2, y + h*0.38, 1.2);
+    ctx.globalAlpha = 0.55;
     text(String(n), x + w/2, y + h*0.86, "700 15px", "rgba(255,220,170,.6)");
   }
   ctx.restore();

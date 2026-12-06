@@ -9,6 +9,7 @@ whenFontsReady(function(){          /* иначе надписи на ящике
   fitView(true);                    /* размер канвы, полосы фона, раскладка панелей и лестница */
   loadFruitArt();
   loadSceneArt();
+  loadPictures();                   /* звёзды, сердца, монета, лёд и прочее «Путешествия» */
   uiStart();                        /* кувшин для меню и сохранённый прогресс */
   requestAnimationFrame(frame);
 
