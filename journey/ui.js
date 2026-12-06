@@ -69,11 +69,13 @@ LEVELS.forEach(function(d, i){
     if (!BOOK_LIST.some(function(b){ return b[0] === q[0]; })) BOOK_LIST.push([q[0], i + 1]);
   });
 });
+/* какие предметы приходят на уровне: подарок и очередь */
+function levelItems(def){ return (def.gift ? [def.gift] : []).concat(def.items || []); }
 /* уровень, на котором предмет встречается впервые */
 var ITEM_FROM = {};
-LEVELS.forEach(function(d, i){ (d.items || []).forEach(function(id){ ITEM_FROM[id] = ITEM_FROM[id] || i + 1; }); });
+LEVELS.forEach(function(d, i){ levelItems(d).forEach(function(id){ ITEM_FROM[id] = ITEM_FROM[id] || i + 1; }); });
 function newItems(n, def){
-  return (def.items || []).filter(function(id){ return n ? ITEM_FROM[id] === n : !PROG[ITEM_FROM[id]]; });
+  return levelItems(def).filter(function(id){ return n ? ITEM_FROM[id] === n : !PROG[ITEM_FROM[id]]; });
 }
 
 /* ============== ОТЛАДКА ==============
@@ -334,8 +336,10 @@ var HINTS = {
   21: [
     { t: "Перец — подарок. Он растопит весь лёд рядом, а с остального снимет слой",
       when: function(){ return S.queue[0] === IT_CHILI; }, done: function(){ return LV.used[IT_CHILI] > 0; } },
-    { t: "Этот лёд толще обычного: его нужно расколоть дважды", done: function(){ return LV.thawed > 0 || S.gems.some(function(g){ return g.ice === 1; }); } }
+    { t: "Этот лёд толще обычного: его нужно расколоть трижды", done: function(){ return LV.thawed > 0 || S.gems.some(function(g){ return g.ice && g.ice < 3; }); } }
   ],
+  22: [{ t: "Перец теперь можно взять за монеты: он слева от кувшина. Пока есть лёд",
+         when: function(){ return WALLET.coins >= ECON.item || LV.hand; }, done: function(){ return LV.gone.chili || S.drops > 6; } }],
   23: [{ t: "Для «Солнечного пляжа» нужен ананас. Он выходит из двух драгонфруктов", done: function(){ return hasTier(6) || S.drops > 10; } }]
 };
 function curHint(){
@@ -430,8 +434,7 @@ function kitFor(def){
 }
 /* почему предмет сейчас нельзя взять; пустая строка — можно */
 function kitBar(id){
-  if (id === "star" && !S.gems.some(function(g){ return g.tier <= FRUIT_TOP && !g.dead; })) return "Кувшин ещё пуст";
-  if (id === "chili" && !S.gems.some(function(g){ return g.ice; })) return "Льда больше нет";
+  if (!itemUseful(id)) return id === "chili" ? "Льда больше нет" : "Кувшин ещё пуст";
   return WALLET.coins < ECON.item ? "Не хватает монет" : "";
 }
 function drawKit(){

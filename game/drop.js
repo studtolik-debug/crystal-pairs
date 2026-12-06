@@ -37,13 +37,15 @@ function landingY(x, tier){
 function fire(){
   if (!canDrop() || S.cool > 0) return;
   var tier = S.queue.shift();
-  if (S.queue.length < 2) S.queue.push(pick());   /* предмет с собой лежал поверх очереди */
   var g = makeFruit(tier, dropX(tier), hoverY(tier));
   g.vy = 40;
   g.angle = Math.sin(S.time*2.2)*0.12;
   g.spin = (Math.random()-0.5)*1.2;
   pose(g);
   S.gems.push(g);
+  /* следующий выбираем, когда брошенный уже в кувшине: правила уровня видят его в полёте.
+     Если очередь длиннее, поверх неё лежал предмет с собой */
+  if (S.queue.length < 2) S.queue.push(pick());
   if (!LV || tier <= FRUIT_TOP){ S.drops++; S.left--; }   /* супер-предмет — подарок, броска не стоит */
   S.cool = DROP_CD;
   if (LV) levelFired();
