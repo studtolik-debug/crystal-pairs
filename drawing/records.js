@@ -3,7 +3,7 @@
 
 var showRecords = false;
 var REC_PANEL = { x: 44, y: 130, w: 392, h: 516 };
-var REC_CLOSE = { x: 404, y: 160, r: 17 };
+var REC_CLOSE = { x: 396, y: 170, r: 17 };   /* внутри бамбуковой рамки окна */
 
 function fmtDate(ts){
   var d = new Date(ts), p = function(n){ return (n<10?"0":"") + n; };

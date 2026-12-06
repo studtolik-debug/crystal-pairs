@@ -3,6 +3,7 @@
 
 /* деревянная табличка — на ней висят счёт и запас фруктов */
 function sign(x, y, w, h){
+  if (drawFrame("plate", x, y, w, h, 0.17)) return;
   ctx.save();
   ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3;
   roundRect(x, y, w, h, 9);

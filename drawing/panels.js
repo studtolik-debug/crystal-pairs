@@ -35,9 +35,11 @@ function bakeLadder(){
 function roundBtn(b, icon){
   ctx.save();
   ctx.translate(b.x, b.y); ctx.scale(b.u, b.u);
-  ctx.beginPath(); ctx.arc(0, 0, 19, 0, 6.283);
-  ctx.fillStyle = "rgba(25,12,4,.62)"; ctx.fill();
-  ctx.strokeStyle = "rgba(255,210,150,.4)"; ctx.lineWidth = 1.2; ctx.stroke();
+  if (!drawPic("buttonRound", 0, 0, 44)){
+    ctx.beginPath(); ctx.arc(0, 0, 19, 0, 6.283);
+    ctx.fillStyle = "rgba(25,12,4,.62)"; ctx.fill();
+    ctx.strokeStyle = "rgba(255,210,150,.4)"; ctx.lineWidth = 1.2; ctx.stroke();
+  }
   icon();
   ctx.restore();
 }
