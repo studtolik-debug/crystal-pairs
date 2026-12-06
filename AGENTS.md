@@ -161,6 +161,7 @@ images/
   jug/                  кувшин: задняя и передняя стенки
   backgrounds/          фоны
   icons/                иконки приложения
+fonts/                  шрифты игры и их лицензии
 docs/                   план игры (journey-plan.md), сборка под Android (android.md)
 tools/
   balance/              подбор сложности уровней и расчёт экономики

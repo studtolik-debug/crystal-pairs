@@ -14,7 +14,6 @@ var SCREEN = "menu";                      /* menu | levels | book | play */
 var PANEL = "";                           /* поверх экрана: intro | pause | win | lose | wait (нет жизней) | day | chest */
 var PANEL_T = 0;                          /* секунд с открытия панели */
 var PANEL_GUARD = 0.35;                   /* сразу после открытия палец, занятый игрой, не должен ничего нажать */
-var UI_FONT = "\"Trebuchet MS\", system-ui, sans-serif";
 var ENDLESS = null;                       /* отложенная партия бесконечной игры */
 
 function uiActive(){ return SCREEN !== "play" || PANEL !== ""; }
@@ -493,8 +492,8 @@ function fitText(s, x, y, max, font, color){
   var k = Math.min(1, max/ctx.measureText(s).width);
   ctx.save(); ctx.translate(x, y); ctx.scale(k, k); text(s, 0, 0, font, color); ctx.restore();
 }
-function outlined(s, x, y, size, color){
-  ctx.font = "700 " + size + "px " + UI_FONT; ctx.textAlign = "center";
+function outlined(s, x, y, size, color, family){
+  ctx.font = "700 " + size + "px " + (family || UI_FONT); ctx.textAlign = "center";
   ctx.lineWidth = 3; ctx.strokeStyle = "rgba(40,16,4,.6)"; ctx.strokeText(s, x, y);
   ctx.fillStyle = color; ctx.fillText(s, x, y);
 }
@@ -624,8 +623,8 @@ function drawMenu(){
   ctx.strokeStyle = "rgba(200,160,100,.9)"; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(110, -OY); ctx.lineTo(110, y + 8); ctx.moveTo(370, -OY); ctx.lineTo(370, y + 8); ctx.stroke();
   sign(64, y, 352, 112);
-  outlined("Фруктовый", 240, y + 48, 38, "#ffe9a8");
-  outlined("кувшин", 240, y + 92, 38, "#ffb3c8");
+  outlined("Фруктовый", 240, y + 48, 38, "#ffe9a8", TITLE_FONT);
+  outlined("кувшин", 240, y + 92, 38, "#ffb3c8", TITLE_FONT);
   hit(64, y, 352, 112, tapSign);
   if (DEBUG) btn(120, y + 122, 240, 48, "Отладка включена", "нажмите, чтобы выключить", "", function(){ setDebug(false); });
 

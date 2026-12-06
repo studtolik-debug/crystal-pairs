@@ -156,7 +156,7 @@ function drawPops(){
     var p = S.pops[i];
     var t = p.life/p.max;
     ctx.globalAlpha = t < 0.15 ? t/0.15 : (1-t)*1.15;
-    ctx.font = "700 " + p.size + "px \"Trebuchet MS\", system-ui, sans-serif";
+    ctx.font = "700 " + p.size + "px " + UI_FONT;
     ctx.lineWidth = 4; ctx.strokeStyle = "rgba(40,16,4,.7)";
     ctx.strokeText(p.text, p.x, p.y);
     ctx.fillStyle = p.color; ctx.fillText(p.text, p.x, p.y);
