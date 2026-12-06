@@ -642,13 +642,7 @@ function drawMenu(){
   /* вывеска на верёвках */
   ctx.strokeStyle = "rgba(200,160,100,.9)"; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(110, -OY); ctx.lineTo(110, y + 8); ctx.moveTo(370, -OY); ctx.lineTo(370, y + 8); ctx.stroke();
-  ctx.save();
-  if (drawPic("sign", 240, y + 56, 380)){  /* на светлом дереве буквам нужна тёмная тень */
-    ctx.shadowColor = "rgba(50,20,2,.95)"; ctx.shadowBlur = 7;
-  } else sign(64, y, 352, 112);
-  outlined("Фруктовый", 240, y + 48, 38, "#ffe9a8", TITLE_FONT);
-  outlined("кувшин", 240, y + 92, 38, "#ffb3c8", TITLE_FONT);
-  ctx.restore();
+  if (!drawTitleSign(240, y + 56)) drawTitlePlain(240, y + 56);
   hit(64, y, 352, 112, tapSign);
   if (DEBUG) btn(120, y + 122, 240, 48, "Отладка включена", "нажмите, чтобы выключить", "", function(){ setDebug(false); });
 

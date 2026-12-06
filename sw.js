@@ -1,6 +1,6 @@
 /* Офлайн-кэш: после первой загрузки игра работает без сети.
    Версию бампать при изменении файлов, иначе телефон отдаст старую копию. */
-const CACHE = "fruitjug-v19";
+const CACHE = "fruitjug-v20";
 /* Все файлы игры. По этому же списку tools/build/build-www.js собирает www/. */
 const ASSETS = [
   "./",
@@ -40,6 +40,7 @@ const ASSETS = [
   "./drawing/effects.js",
   "./drawing/layout.js",
   "./drawing/hud.js",
+  "./drawing/title-sign.js",
   "./drawing/panels.js",
   "./drawing/records.js",
   "./drawing/results.js",
