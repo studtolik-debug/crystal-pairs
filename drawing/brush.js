@@ -29,7 +29,12 @@ function bake(x, y, w, h, fn){
 }
 function blit(b){ ctx.drawImage(b.cv, b.x, b.y, b.w, b.h); }
 
+/* окно — в бамбуковой рамке */
 function panelBg(x, y, w, h){
+  if (!drawFrame("bamboo", x, y, w, h, 0.2)) cardBg(x, y, w, h);
+}
+/* тёмная карточка: остановки в списке уровней и окно, пока нет картинки */
+function cardBg(x, y, w, h){
   roundRect(x, y, w, h, 22);
   var g = ctx.createLinearGradient(0, y, 0, y + h);
   g.addColorStop(0, "#4a2a14"); g.addColorStop(1, "#24120a");

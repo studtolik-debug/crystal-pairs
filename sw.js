@@ -1,6 +1,6 @@
 /* Офлайн-кэш: после первой загрузки игра работает без сети.
    Версию бампать при изменении файлов, иначе телефон отдаст старую копию. */
-const CACHE = "fruitjug-v18";
+const CACHE = "fruitjug-v23";
 /* Все файлы игры. По этому же списку tools/build/build-www.js собирает www/. */
 const ASSETS = [
   "./",
@@ -10,7 +10,6 @@ const ASSETS = [
   "./journey/wallet.js",
   "./journey/rules.js",
   "./journey/art.js",
-  "./journey/pictures.js",
   "./journey/ui.js",
   "./game/constants.js",
   "./game/fruits.js",
@@ -29,6 +28,7 @@ const ASSETS = [
   "./drawing/fonts.js",
   "./drawing/canvas.js",
   "./drawing/brush.js",
+  "./drawing/pictures.js",
   "./drawing/fruit-art.js",
   "./drawing/fruit-sprites.js",
   "./drawing/bar-art.js",
@@ -40,6 +40,7 @@ const ASSETS = [
   "./drawing/effects.js",
   "./drawing/layout.js",
   "./drawing/hud.js",
+  "./drawing/title-sign.js",
   "./drawing/panels.js",
   "./drawing/records.js",
   "./drawing/results.js",
@@ -69,6 +70,14 @@ const ASSETS = [
   "./images/interface/check.png",
   "./images/interface/lock.png",
   "./images/interface/sign.png",
+  "./images/interface/button-main.png",
+  "./images/interface/button.png",
+  "./images/interface/button-round.png",
+  "./images/interface/tile-open.png",
+  "./images/interface/tile-current.png",
+  "./images/interface/tile-locked.png",
+  "./images/interface/bamboo-frame.png",
+  "./images/interface/plate.png",
   "./images/ice/cube.png"
 ];
 
