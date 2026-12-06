@@ -444,9 +444,14 @@ function drawKit(){
   for (var i=0; i<LV.kit.length; i++){
     var id = LV.kit[i], y = KIT_Y + i*KIT_STEP, held = LV.hand === id, gone = LV.gone[id], off = !held && (gone || kitBar(id));
     ctx.globalAlpha = off ? 0.5 : 1;
-    ctx.beginPath(); ctx.arc(KIT_X, y, 25, 0, 6.283);
-    ctx.fillStyle = held ? "rgba(190,110,20,.85)" : "rgba(25,12,4,.7)"; ctx.fill();
-    ctx.strokeStyle = held ? "#ffe07a" : "rgba(255,210,150,.5)"; ctx.lineWidth = held ? 3 : 1.4; ctx.stroke();
+    if (!drawPic("buttonRound", KIT_X, y, 58)){
+      ctx.beginPath(); ctx.arc(KIT_X, y, 25, 0, 6.283);
+      ctx.fillStyle = held ? "rgba(190,110,20,.85)" : "rgba(25,12,4,.7)"; ctx.fill();
+    }
+    if (held || !PIC.buttonRound){        /* предмет в руке — золотое кольцо */
+      ctx.beginPath(); ctx.arc(KIT_X, y, 25, 0, 6.283);
+      ctx.strokeStyle = held ? "#ffe07a" : "rgba(255,210,150,.5)"; ctx.lineWidth = held ? 3 : 1.4; ctx.stroke();
+    }
     drawFruit(ITEMS[id].tier, KIT_X, y, 17, 0, 1, 0);
     if (gone) tick(KIT_X, y + 34, 8);
     else if (held) outlined("в руке", KIT_X, y + 40, 13, "#ffe9a8");
@@ -561,18 +566,30 @@ function hit(x, y, w, h, fn, role){ HITS.push({ x:x, y:y, w:w, h:h, fn:fn, role:
 function btn(x, y, w, h, label, sub, role, fn){
   var main = role === "main", hot = Math.sin(S.time*3)*0.5 + 0.5, a = ctx.globalAlpha;
   if (!fn){ ctx.globalAlpha = a*0.6; main = false; }
+  if (drawFrame(main ? "buttonMain" : "button", x, y, w, h, h/144)){
+    if (main){                            /* главная кнопка мягко вспыхивает */
+      roundRect(x + 6, y + 5, w - 12, h*0.62, h*0.31);
+      ctx.fillStyle = "rgba(255,255,255," + 0.16*hot + ")"; ctx.fill();
+    }
+  } else {
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 10; ctx.shadowOffsetY = 4;
+    roundRect(x, y, w, h, Math.min(27, h/2));
+    var g = ctx.createLinearGradient(0, y, 0, y + h);
+    if (main){ g.addColorStop(0, "#ffa24a"); g.addColorStop(1, "#e0522a"); }
+    else { g.addColorStop(0, "#8c5626"); g.addColorStop(1, "#5a3110"); }
+    ctx.fillStyle = g; ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = main ? "rgba(255,255,255," + (0.3 + 0.3*hot) + ")" : "rgba(255,210,150,.35)";
+    ctx.lineWidth = main ? 2 : 1.4; ctx.stroke();
+  }
   ctx.save();
-  ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 10; ctx.shadowOffsetY = 4;
-  roundRect(x, y, w, h, Math.min(27, h/2));
-  var g = ctx.createLinearGradient(0, y, 0, y + h);
-  if (main){ g.addColorStop(0, "#ffa24a"); g.addColorStop(1, "#e0522a"); }
-  else { g.addColorStop(0, "#8c5626"); g.addColorStop(1, "#5a3110"); }
-  ctx.fillStyle = g; ctx.fill();
-  ctx.restore();
-  ctx.strokeStyle = main ? "rgba(255,255,255," + (0.3 + 0.3*hot) + ")" : "rgba(255,210,150,.35)";
-  ctx.lineWidth = main ? 2 : 1.4; ctx.stroke();
+  if (PIC.button){                        /* на светлой кнопке-картинке буквам нужна тень */
+    ctx.shadowColor = "rgba(70,25,0,.75)"; ctx.shadowBlur = 3; ctx.shadowOffsetY = 1;
+  }
   fitText(label, x + w/2, y + h/2 + (sub ? -1 : 7), w - 24, "700 19px", "#fff");
   if (sub) fitText(sub, x + w/2, y + h/2 + 19, w - 24, "600 13px", main ? "rgba(255,244,224,.95)" : "rgba(255,225,180,.85)");
+  ctx.restore();
   ctx.globalAlpha = a;
   if (fn) hit(x, y, w, h, fn, role);
 }
@@ -676,6 +693,7 @@ function header(title, back){
   return y + 44;
 }
 function disc(x, y){
+  if (drawPic("buttonRound", x, y, 50)) return;
   ctx.beginPath(); ctx.arc(x, y, 22, 0, 6.283); ctx.fillStyle = "rgba(25,12,4,.7)"; ctx.fill();
   ctx.strokeStyle = "rgba(255,210,150,.5)"; ctx.lineWidth = 1.4; ctx.stroke();
 }
@@ -697,7 +715,7 @@ function drawLevels(){
   var cur = nextLevel(), tw = 78, th = Math.min(100, B - 18 - hd), gap = 9, x0 = (W - 5*tw - 4*gap)/2;
   y += (bot - y - B*N)/2;
   for (var s=0; s<N; s++, y+=B){
-    panelBg(14, y, W - 28, B - 8);
+    cardBg(14, y, W - 28, B - 8);
     text(STOPS[s], 240, y + (roomy ? 34 : 24), "700 " + (roomy ? 19 : 17) + "px", "#ffe9a8");
     stopChest(s, y + (roomy ? 28 : 18));
     for (var i=0; i<STOP_LEN; i++) levelTile(s*STOP_LEN + i + 1, x0 + i*(tw + gap), y + hd, tw, th, cur);
@@ -783,23 +801,31 @@ function drawBook(){
 function levelTile(n, x, y, w, h, cur){
   var open = isOpen(n), p = PROG[n], now = n === cur && !p;
   ctx.save();
-  if (!open) ctx.globalAlpha = 0.55;
-  roundRect(x, y, w, h, 14);
-  var g = ctx.createLinearGradient(0, y, 0, y + h);
-  if (now){ g.addColorStop(0, "#ffa24a"); g.addColorStop(1, "#e0522a"); }
-  else if (open){ g.addColorStop(0, "#9c6230"); g.addColorStop(1, "#633713"); }
-  else { g.addColorStop(0, "#3a2414"); g.addColorStop(1, "#26160b"); }
-  ctx.fillStyle = g; ctx.fill();
-  ctx.strokeStyle = now ? "rgba(255,255,255," + (0.5 + 0.35*Math.sin(S.time*3)) + ")" : "rgba(255,210,150,.3)";
-  ctx.lineWidth = now ? 2.4 : 1.2; ctx.stroke();
+  if (drawFrame(now ? "tileCurrent" : open ? "tileOpen" : "tileLocked", x, y, w, h, w/200)){
+    if (now){                             /* текущий уровень мягко вспыхивает */
+      roundRect(x + 9, y + 9, w - 18, h - 22, 8);
+      ctx.fillStyle = "rgba(255,255,255," + 0.12*(0.5 + 0.5*Math.sin(S.time*3)) + ")"; ctx.fill();
+    }
+  } else {
+    if (!open) ctx.globalAlpha = 0.55;
+    roundRect(x, y, w, h, 14);
+    var g = ctx.createLinearGradient(0, y, 0, y + h);
+    if (now){ g.addColorStop(0, "#ffa24a"); g.addColorStop(1, "#e0522a"); }
+    else if (open){ g.addColorStop(0, "#9c6230"); g.addColorStop(1, "#633713"); }
+    else { g.addColorStop(0, "#3a2414"); g.addColorStop(1, "#26160b"); }
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = now ? "rgba(255,255,255," + (0.5 + 0.35*Math.sin(S.time*3)) + ")" : "rgba(255,210,150,.3)";
+    ctx.lineWidth = now ? 2.4 : 1.2; ctx.stroke();
+  }
   if (open){
     outlined(String(n), x + w/2, y + h*0.52, 29, "#fff");
     starRow(x + w/2, y + h*0.78, 9, p ? p.s : 0);
     hit(x, y, w, h, tap(function(){ playLevel(n); }), now ? "main" : "");
   } else {
-    ctx.globalAlpha = 0.85;               /* замок ярче бледной плитки */
+    var a = ctx.globalAlpha;              /* замок ярче бледной плитки */
+    ctx.globalAlpha = Math.max(a, 0.85);
     lock(x + w/2, y + h*0.38, 1.2);
-    ctx.globalAlpha = 0.55;
+    ctx.globalAlpha = a;
     text(String(n), x + w/2, y + h*0.86, "700 15px", "rgba(255,220,170,.6)");
   }
   ctx.restore();
