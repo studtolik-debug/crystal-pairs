@@ -119,6 +119,7 @@ function drawFruitObj(g){
     r = g.r * (0.55 + 0.45*(1 + (c+1)*Math.pow(q-1,3) + c*Math.pow(q-1,2)));
     glow = (1 - q)*0.8;
   }
+  if (g.ice && PIC.ice){ drawFrozen(g, r, glow); return; }
   drawFruit(g.tier, g.x, g.y, r, g.angle, 1, glow);
   if (g.ice) drawIce(g);
 }
