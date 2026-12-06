@@ -11,7 +11,7 @@
 "use strict";
 
 var SCREEN = "menu";                      /* menu | levels | book | play */
-var PANEL = "";                           /* поверх экрана: intro | pause | win | lose | wait (нет жизней) | day | chest */
+var PANEL = "";                           /* поверх экрана: intro | pause | win | lose | wait (нет жизней) | lives | day | chest */
 var PANEL_T = 0;                          /* секунд с открытия панели */
 var PANEL_GUARD = 0.35;                   /* сразу после открытия палец, занятый игрой, не должен ничего нажать */
 var ENDLESS = null;                       /* отложенная партия бесконечной игры */
@@ -78,8 +78,8 @@ function newItems(n, def){
 }
 
 /* ============== ОТЛАДКА ==============
-   Семь быстрых нажатий на вывеску в меню. В отладке нажатие на сердце даёт все
-   жизни или отнимает их, на монеты — добавляет сотню. */
+   Семь быстрых нажатий на вывеску в меню. В отладке нажатие на монеты добавляет
+   сотню, а в окне жизней появляется строка, которая даёт все жизни или отнимает их. */
 var SIGN = { n: 0, t: 0 };
 function tapSign(){
   var t = performance.now();
@@ -534,11 +534,14 @@ function pill(x, y, icon, label, align){
   ctx.strokeStyle = "rgba(255,210,150,.35)"; ctx.lineWidth = 1.2; ctx.stroke();
   if (icon === "coin") drawCoin(x + 17, y, 9.5); else drawHeart(x + 17, y, 9, WALLET.lives ? 1 : lifePart());
   text(label, x + 30 + tw/2, y + 5.5, "700 16px", "#fff");
-  if (DEBUG && SCREEN !== "play") hit(x, y - 20, w, 40, tap(icon === "coin" ? debugCoins : debugLives));
+  if (DEBUG && icon === "coin" && SCREEN !== "play") hit(x, y - 20, w, 40, tap(debugCoins));
   return w;
 }
+/* нажатие открывает окно жизней */
 function livesPill(x, y, align){
-  return pill(x, y, "heart", WALLET.lives + (WALLET.lives < ECON.lives ? " · " + clockText(lifeWait(WALLET.lives + 1)) : ""), align);
+  var w = pill(x, y, "heart", WALLET.lives + (WALLET.lives < ECON.lives ? " · " + clockText(lifeWait(WALLET.lives + 1)) : ""), align);
+  hit(x - w*(align + 1)/2, y - 20, w, 40, tap(function(){ openPanel("lives"); }));
+  return w;
 }
 /* какая часть следующей жизни уже вернулась */
 function lifePart(){ return WALLET.lives >= ECON.lives ? 0 : 1 - lifeWait(WALLET.lives + 1)/ECON.lifeMs; }
@@ -630,6 +633,7 @@ function drawUi(){
     else if (PANEL === "pause") drawPause();
     else if (PANEL === "win") drawWin();
     else if (PANEL === "wait") drawWait();
+    else if (PANEL === "lives") drawLives();
     else if (PANEL === "day") drawDay();
     else if (PANEL === "chest") drawChestPanel();
     else drawLose();
@@ -1019,4 +1023,25 @@ function drawWait(){
     btn(110, 500, 260, 56, "Бесконечная игра", "жизни не нужны", WALLET.coins >= ECON.life ? "" : "main", tap(playEndless));
   }
   link("К уровням", 240, ok ? 530 : 596, function(){ openPanel(""); }, "back");
+}
+/* Окно жизней: открывается нажатием на сердце в меню и в списке уровней.
+   Сколько жизней есть и когда вернутся остальные; время идёт на глазах. */
+function drawLives(){
+  var n = WALLET.lives, full = n >= ECON.lives, all = n < ECON.lives - 1, min = Math.round(ECON.lifeMs/60000);
+  var h = 348 + (all ? 24 : 0) + (DEBUG ? 40 : 0), y = 400 - h/2;
+  panelBg(54, y, 372, h);
+  text("Жизни", 240, y + 50, "700 28px", "#fff");
+  heartRow(y + 96, 16);
+  outlined(n + " из " + ECON.lives, 240, y + 150, 26, "#fff");
+  text(full ? "Все жизни на месте" : "Новая через " + clockText(lifeWait(n + 1)), 240, y + 186, "700 19px", full ? "#9dffcf" : "#ffe9a8");
+  if (all){                               /* у последней жизни это время то же, что у новой */
+    text("Все пять через " + clockText(lifeWait(ECON.lives)), 240, y + 210, "600 15px", "rgba(255,215,160,.8)");
+    y += 24;
+  }
+  text("Проигрыш уровня стоит одну жизнь", 240, y + 222, "600 14px", "rgba(255,215,160,.75)");
+  text("Каждая вернётся сама за " + min + " " + plural(min, "минуту", "минуты", "минут"), 240, y + 242, "600 14px", "rgba(255,215,160,.75)");
+  var close = function(){ openPanel(""); };
+  btn(110, y + 266, 260, 54, "Понятно", "", "main", tap(close));
+  hit(0, 0, 0, 0, close, "back");
+  if (DEBUG) link("Отладка: все жизни или ни одной", 240, y + 364, debugLives);
 }
