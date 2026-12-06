@@ -38,19 +38,52 @@ function installItems(){
 /* ---- что падает ----
    Фрукты тянутся из перемешанного мешка: за один мешок выпадает ровно то, что
    записано в уровне. Полоса невезения не длиннее мешка, и уровень не бывает
-   непроходимым из-за случая. Предмет приходит на каждый every-й бросок. */
+   непроходимым из-за случая.
+
+   Предметы приходят двумя путями. gift — один подарок за попытку на уровне, где
+   предмет показывают впервые. items — по очереди на каждый every-й бросок.
+   Пришедший предмет ждёт, пока от него будет толк: перец без льда и карамбола
+   в пустом кувшине пропали бы зря. Остальное время перец и карамболу берут за
+   монеты, см. «предметы с собой» в ui.js.
+
+   GIFT_AT больше двух: первые два фрукта выбирает reset(), когда кувшина ещё нет. */
+var GIFT_AT = 4;
 function levelPick(){
   var d = LV.def;
   LV.picked++;
-  if (d.items && LV.picked % d.every === 0)
-    return ITEMS[d.items[(LV.picked/d.every - 1) % d.items.length]].tier;
+  if (d.items && LV.picked % d.every === 0) LV.due.push(d.items[(LV.picked/d.every - 1) % d.items.length]);
+  if (d.gift && LV.picked === GIFT_AT) LV.due.push(d.gift);
+  for (var i=0; i<LV.due.length; i++)
+    if (itemReady(LV.due[i])) return ITEMS[LV.due.splice(i, 1)[0]].tier;
+  return bagPick();
+}
+function bagPick(){
+  var pool = LV.def.pool;
   if (!LV.bag.length){
-    for (var t=1; t<d.pool.length; t++) for (var n=0; n<d.pool[t]; n++) LV.bag.push(t);
+    for (var t=1; t<pool.length; t++) for (var n=0; n<pool[t]; n++) LV.bag.push(t);
     for (var i=LV.bag.length-1; i>0; i--){
       var j = (Math.random()*(i+1))|0, x = LV.bag[i]; LV.bag[i] = LV.bag[j]; LV.bag[j] = x;
     }
   }
   return LV.bag.pop();
+}
+/* Есть ли от предмета толк прямо сейчас: перцу нужен лёд, карамболе — фрукт,
+   который можно вырастить или расколоть. Шейкер дождётся фруктов сам. */
+function itemUseful(id){
+  if (id === "shaker") return true;
+  for (var i=0; i<S.gems.length; i++){
+    var g = S.gems[i];
+    if (!g.dead && g.tier <= FRUIT_TOP && (g.ice || (id === "star" && g.tier < FRUIT_TOP))) return true;
+  }
+  return false;
+}
+/* Пора ли выдать предмет из очереди: толк есть, а прежний такой же уже сработал.
+   Иначе второй перец придёт следом за первым, а первый растопит весь лёд. */
+function itemReady(id){
+  var t = ITEMS[id].tier;
+  if (S.queue.indexOf(t) >= 0) return false;
+  for (var i=0; i<S.gems.length; i++) if (S.gems[i].tier === t && !S.gems[i].dead) return false;
+  return itemUseful(id);
 }
 
 /* Можно ли бросить то, что в руке. Предмет — подарок: его можно бросить,
@@ -71,14 +104,19 @@ function levelTake(id){
 function levelFired(){
   var id = LV.hand;
   LV.touched = true;
-  if (!id) return;
-  LV.hand = ""; LV.gone[id] = true;
-  if (LV.onTake) LV.onTake(id);
+  if (id){
+    LV.hand = ""; LV.gone[id] = true;
+    if (LV.onTake) LV.onTake(id);
+  }
+  /* Предмет выбран на бросок вперёд. Если, пока он ждал, растаял последний лёд,
+     в руку идёт фрукт, а предмет возвращается в очередь */
+  var t = S.queue[0];
+  if (t > FRUIT_TOP && !itemUseful(FRUITS[t].item)){ LV.due.unshift(FRUITS[t].item); S.queue[0] = bagPick(); }
 }
 
 /* help — броски сверх запаса уровня: подмога после неудач */
 function levelStart(def, help){
-  LV = { def: def, bag: [], picked: 0, need: [], served: 0, won: false, lost: "", quiet: 0, thawed: 0, shake: 0,
+  LV = { def: def, bag: [], picked: 0, due: [], need: [], served: 0, won: false, lost: "", quiet: 0, thawed: 0, shake: 0,
          hand: "", gone: {}, touched: false };
   reset();
   S.left = def.drops + (help || 0);
@@ -185,14 +223,21 @@ function serve(n, hit, byShaker){
   LV.won = true;
 }
 
-/* ---- лёд ---- */
+/* ---- лёд ----
+   Слияние или коктейль снимает один слой, и только с ближайшего замороженного
+   фрукта. Раньше слой снимался со всех в округе, а лёд лежит кучкой у дна,
+   поэтому весь он, даже двойной, таял к пятому броску. */
 function thawNear(list){
+  var near = null, best = ICE_REACH;
   for (var i=0; i<S.gems.length; i++){
     var f = S.gems[i];
     if (!f.ice || f.dead) continue;
-    for (var j=0; j<list.length; j++)
-      if (gapBetween(f, list[j], ICE_REACH) <= ICE_REACH){ crack(f, 1); break; }
+    for (var j=0; j<list.length; j++){
+      var d = gapBetween(f, list[j], ICE_REACH);
+      if (d <= best){ best = d; near = f; }
+    }
   }
+  if (near) crack(near, 1);
 }
 function crack(f, n){
   f.ice = Math.max(0, f.ice - n);

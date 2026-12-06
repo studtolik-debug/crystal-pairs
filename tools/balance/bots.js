@@ -116,14 +116,14 @@ function save(G) {
   const S = G.S, LV = G.LV;
   return { gems: S.gems.map(g => Object.assign({}, g, { wc: g.wc.slice() })), queue: S.queue.slice(),
     s: [S.left, S.drops, S.merges, S.danger, S.endWait, S.cool, S.aimX, S.time], need: LV.need.map(n => n.left),
-    bag: LV.bag.slice(), l: [LV.picked, LV.served, LV.won, LV.lost, LV.quiet, LV.thawed, LV.shake] };
+    bag: LV.bag.slice(), due: LV.due.slice(), l: [LV.picked, LV.served, LV.won, LV.lost, LV.quiet, LV.thawed, LV.shake] };
 }
 function load(G, m) {
   const S = G.S, LV = G.LV;
   S.gems = m.gems.map(g => Object.assign({}, g, { wc: g.wc.slice() })); S.queue = m.queue.slice();
   [S.left, S.drops, S.merges, S.danger, S.endWait, S.cool, S.aimX, S.time] = m.s;
   LV.need.forEach((n, i) => { n.left = m.need[i]; });
-  LV.bag = m.bag.slice();
+  LV.bag = m.bag.slice(); LV.due = m.due.slice();
   [LV.picked, LV.served, LV.won, LV.lost, LV.quiet, LV.thawed, LV.shake] = m.l;
 }
 function thinkX(G, b, lim) {
