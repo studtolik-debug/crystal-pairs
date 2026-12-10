@@ -12,21 +12,13 @@ var BG_BULBS = [[36,130,"#ffd36b"],[98,149,"#ff7fc8"],[166,158,"#6fdcff"],[232,1
   [371,174,"#ff7fc8"],[438,163,"#ff7fc8"],[503,162,"#ffd36b"],[569,170,"#6fdcff"],[631,173,"#8dff7a"],
   [692,171,"#ffd36b"],[754,169,"#ff7fc8"],[817,157,"#ff7fc8"],[880,149,"#6fdcff"],[934,131,"#ffd36b"]];
 var BG_FROM_IMAGE = false;
+var BG_IMG = null;
 function loadSceneArt(){
   var bg = new Image();
   bg.onload = function(){
     var sx = W/bg.width, sy = H/bg.height;
-    BG = bake(0, 0, W, H, function(){
-      ctx.drawImage(bg, 0, 0, W, H);
-      /* тень кувшина на стойке */
-      var by = JUG_Y0 + 806*JUG_K;
-      var g = ctx.createRadialGradient(CX, by, 10, CX, by, 170);
-      g.addColorStop(0, "rgba(0,0,0,.5)"); g.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = g;
-      ctx.save(); ctx.translate(CX, by); ctx.scale(1, 0.07);
-      ctx.beginPath(); ctx.arc(0, 0, 170, 0, 6.283); ctx.fill(); ctx.restore();
-      drawRail();
-    });
+    BG_IMG = bg;
+    bakeBg();
     bakeExt();
     BULBS = [];
     for (var i=0;i<BG_BULBS.length;i++){
@@ -55,6 +47,23 @@ function loadSceneArt(){
     });
   };
   front.src = SCENE_IMG.front;
+}
+
+/* фон-картинка с тенью кувшина и перекладиной. Печётся ещё раз, когда придёт
+   картинка перекладины (pictures.js): до неё перекладина нарисована кодом */
+function bakeBg(){
+  if (!BG_IMG) return;
+  BG = bake(0, 0, W, H, function(){
+    ctx.drawImage(BG_IMG, 0, 0, W, H);
+    /* тень кувшина на стойке */
+    var by = JUG_Y0 + 806*JUG_K;
+    var g = ctx.createRadialGradient(CX, by, 10, CX, by, 170);
+    g.addColorStop(0, "rgba(0,0,0,.5)"); g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.save(); ctx.translate(CX, by); ctx.scale(1, 0.07);
+    ctx.beginPath(); ctx.arc(0, 0, 170, 0, 6.283); ctx.fill(); ctx.restore();
+    drawRail();
+  });
 }
 
 /* Полосы над и под полем на вытянутом экране (см. fitView). Берутся из уже

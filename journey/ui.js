@@ -684,8 +684,10 @@ function header(title, back){
   var y = -OY + SAFE_TOP + 40;
   ctx.fillStyle = "rgba(14,6,2,.66)"; fillView();
   disc(44, y);
-  ctx.strokeStyle = "#ffe0b0"; ctx.lineWidth = 3; ctx.lineCap = ctx.lineJoin = "round";
-  ctx.beginPath(); ctx.moveTo(49, y - 9); ctx.lineTo(39, y); ctx.lineTo(49, y + 9); ctx.stroke();
+  if (!drawPic("back", 43, y, 28)){
+    ctx.strokeStyle = "#ffe0b0"; ctx.lineWidth = 3; ctx.lineCap = ctx.lineJoin = "round";
+    ctx.beginPath(); ctx.moveTo(49, y - 9); ctx.lineTo(39, y); ctx.lineTo(49, y + 9); ctx.stroke();
+  }
   hit(14, y - 30, 60, 60, tap(back), "back");
   text(title, 240, y + 4, "700 28px", "#fff");
   return y + 44;
@@ -758,6 +760,7 @@ function drawChestPanel(){
   hit(0, 0, 0, 0, function(){ openPanel(""); }, "back");
 }
 function bookIcon(x, y){
+  if (drawPic("book", x, y, 33)) return;
   ctx.save(); ctx.translate(x, y); ctx.lineJoin = "round";
   ctx.fillStyle = "#ffd75e"; ctx.strokeStyle = "#7a4208"; ctx.lineWidth = 1.4;
   for (var k=-1; k<=1; k+=2){

@@ -45,6 +45,7 @@ function roundBtn(b, icon){
 }
 function drawSoundBtn(b){
   roundBtn(b, function(){
+    if (drawPic(muted ? "soundOff" : "soundOn", 1, 0, 27)) return;
     ctx.font = "700 12px " + UI_FONT; ctx.fillStyle = "#ffe0b0"; ctx.textAlign = "center";
     ctx.fillText(muted ? "OFF" : "ON", 0, 4);
   });
@@ -70,12 +71,14 @@ function drawCounterUi(){
   ctx.restore();
 
   roundBtn(BTN_MENU, function(){      /* пауза и выход в меню */
+    if (drawPicH("pause", 0, 0, 21)) return;
     ctx.fillStyle = "#ffe0b0";
     for (var i=-1;i<=1;i++) ctx.fillRect(-8, i*5.5 - 1.2, 16, 2.4);
   });
   drawSoundBtn(BTN_SOUND);
-  /* кнопка рекордов — три столбика пьедестала */
+  /* кнопка рекордов — кубок */
   if (!LV) roundBtn(BTN_REC, function(){
+    if (drawPic("trophy", 0, 0, 25)) return;
     ctx.fillStyle = "#ffd75e";
     ctx.fillRect(-9,   1, 5, 6);
     ctx.fillRect(-2.5, -5, 5, 12);

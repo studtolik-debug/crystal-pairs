@@ -159,8 +159,24 @@ function drawBarRaw(){
 }
 
 /* перекладина с двумя верёвками до крыши */
+var RAIL_X0 = 54, RAIL_X1 = 414;
+/* на картинке перекладины: середина бамбука от её верха и стойки, к которым
+   привязаны верёвки, — в долях высоты и ширины */
+var RAIL_ART = { mid: 0.375, posts: [0.085, 0.915] };
 function drawRail(){
   ctx.strokeStyle = "rgba(200,160,100,.8)"; ctx.lineWidth = 1.5;
+  var im = PIC.rail;
+  if (im){
+    var w = RAIL_X1 - RAIL_X0, h = w*im.height/im.width, top = RAIL_Y - h*RAIL_ART.mid;
+    ctx.beginPath();
+    for (var i=0; i<2; i++){
+      var px = RAIL_X0 + w*RAIL_ART.posts[i];
+      ctx.moveTo(px, 50); ctx.lineTo(px, top + 3);
+    }
+    ctx.stroke();
+    drawPic("rail", (RAIL_X0 + RAIL_X1)/2, top + h/2, w);
+    return;
+  }
   ctx.beginPath(); ctx.moveTo(66, 50); ctx.lineTo(66, RAIL_Y+2); ctx.moveTo(402, 50); ctx.lineTo(402, RAIL_Y+2); ctx.stroke();
-  bambooH(54, 414, RAIL_Y - 5, 10);
+  bambooH(RAIL_X0, RAIL_X1, RAIL_Y - 5, 10);
 }

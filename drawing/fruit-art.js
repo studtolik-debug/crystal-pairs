@@ -299,6 +299,8 @@ function drawCrate(r){
   var glow = ctx.createRadialGradient(0,0,2, 0,0,r*1.7);
   glow.addColorStop(0,"rgba(255,226,130,.6)"); glow.addColorStop(1,"rgba(255,200,80,0)");
   ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0,0,r*1.7,0,6.283); ctx.fill();
+  /* картинка: ящик с фруктами, бонус — на досках спереди */
+  if (drawPic("crate", 0, 0, r*2.2)){ crateBonus(r, r*0.42); return; }
   /* фрукты, выглядывающие из ящика */
   var c1 = FRUITS[4], c2 = FRUITS[3], c3 = FRUITS[1];
   ctx.fillStyle = rgba(c1.c, 0.95); ctx.beginPath(); ctx.arc(-0.38*r, top - 0.12*r, 0.42*r, 0, 6.283); ctx.fill();
@@ -315,11 +317,15 @@ function drawCrate(r){
   ctx.strokeStyle = "#3a200a"; ctx.lineWidth = 1.4; ctx.stroke();
   ctx.strokeStyle = "rgba(60,30,8,.7)"; ctx.lineWidth = 1;
   for (var i=1;i<3;i++){ ctx.beginPath(); ctx.moveTo(-w/2, top + h*i/3); ctx.lineTo(w/2, top + h*i/3); ctx.stroke(); }
+  crateBonus(r, top + h*0.55);
+}
+/* сколько бросков даёт ящик — надпись на его передней стенке */
+function crateBonus(r, y){
   ctx.fillStyle = "#ffe07a";
   ctx.font = "700 " + Math.round(r*0.62) + "px " + UI_FONT;
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.lineWidth = 3; ctx.strokeStyle = "#4a2a0c";
-  ctx.strokeText("+" + CRATE_BONUS, 0, top + h*0.55);
-  ctx.fillText("+" + CRATE_BONUS, 0, top + h*0.55);
+  ctx.strokeText("+" + CRATE_BONUS, 0, y);
+  ctx.fillText("+" + CRATE_BONUS, 0, y);
   ctx.textBaseline = "alphabetic";
 }
