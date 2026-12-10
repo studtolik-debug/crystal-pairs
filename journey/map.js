@@ -8,8 +8,9 @@
 
 /* Всё в пикселях картинки (PICTURES.island).
    path  — середина дорожки снизу вверх; последние точки — ступени и беседка
-   signs — середины табличек остановок: где на картинке есть место. По бокам
-           картинка чуть шире экрана, видно x от ~105 до ~795 */
+   signs — середины табличек остановок: рядом со своей частью острова, но в
+           пределах экрана (по бокам картинка шире, видно x от ~200 до ~700)
+           и не на дорожке */
 var ISLAND = {
   w: 900, h: 2000,
   path: [[430,1830],[466,1750],[486,1725],[525,1700],[540,1675],[565,1650],[565,1625],[548,1600],[541,1575],
@@ -19,10 +20,18 @@ var ISLAND = {
     [410,850],[449,825],[460,800],[466,790],[461,770],[453,750],[420,730],[370,710],[343,690],[330,670],
     [337,650],[357,630],[394,610],[445,590],[478,570],[505,550],[517,525],[500,500],[419,475],[363,450],
     [341,425],[374,400],[430,375],[455,362],[485,322],[535,300],[590,290]],
-  signs: [[215,1832],[215,1225],[690,1075],[685,805],[690,385]]
+  signs: [[282,1827],[282,1215],[614,1065],[614,800],[614,375]]
 };
 var MAP_HEAD = 92;                        /* высота шапки над картой, игровые единицы */
-var MAP_TILE = 35;                        /* ширина плитки уровня: между соседними — ещё одна такая */
+var MAP_TILE = 32;                        /* ширина плитки уровня, игровые единицы */
+/* Плитка в долях своей ширины: высота и радиус звезды. Звёзды — под плиткой
+   на подложке PILL_W×PILL_H радиусов звезды */
+var TILE_H = 1.1, TILE_STAR = 0.19, PILL_W = 7.2, PILL_H = 2.5;
+/* сколько плитка вместе со звёздами занимает от своей середины: в стороны, вверх, вниз */
+function tileBox(w){
+  var r = w*TILE_STAR;
+  return { side: Math.max(w, r*PILL_W)/2, up: w*TILE_H/2, down: w*TILE_H/2 + r*(0.1 + PILL_H) };
+}
 
 /* Длина дорожки и сколько пройти до каждой её точки — считаются один раз */
 var ISLAND_LEN = 0, ISLAND_AT = null;
@@ -41,18 +50,46 @@ function islandPoint(d){
   var t = (d - ISLAND_AT[i-1])/(ISLAND_AT[i] - ISLAND_AT[i-1]);
   return { x: p[i-1][0] + (p[i][0] - p[i-1][0])*t, y: p[i-1][1] + (p[i][1] - p[i-1][1])*t };
 }
-/* уровни стоят через равные промежутки: первый в начале дорожки, последний в беседке */
-function levelSpot(n){
-  if (!ISLAND_AT) islandMeasure();
-  return islandPoint(ISLAND_LEN*(n - 1)/(LEVELS.length - 1));
-}
 
-/* Масштаб карты: соседние уровни стоят через две плитки, то есть между ними
-   просвет в одну плитку. Картинка выходит шире экрана, края обрезаны поровну */
-function islandScale(){
+/* Расстановка уровней. Первый — в начале дорожки, дальше каждый следующий
+   встаёт на дорожке там, где его плитка со звёздами отстоит от всех прежних
+   хотя бы на одну плитку. На поворотах шаг по дорожке поэтому длиннее.
+   Масштаб карты — самый мелкий, при котором так помещаются все уровни;
+   последний переезжает в конец дорожки, в беседку. Считается один раз.
+   MAP_SPOTS — места уровней: сколько пройти по дорожке, пикс. картинки */
+var MAP_S = 0, MAP_SPOTS = null;
+function mapLayout(){
   if (!ISLAND_AT) islandMeasure();
-  return 2*MAP_TILE*(LEVELS.length - 1)/ISLAND_LEN;
+  var lo = 0.2, hi = 3, i;
+  for (i=0; i<24; i++){
+    var mid = (lo + hi)/2, got = mapPlace(mid);
+    if (got){ hi = mid; MAP_SPOTS = got; } else lo = mid;
+  }
+  MAP_S = hi;
+  MAP_SPOTS[MAP_SPOTS.length - 1] = ISLAND_LEN;
 }
+/* места уровней при масштабе s или null, если они не влезают на дорожку */
+function mapPlace(s){
+  var b = tileBox(MAP_TILE), at = [0], pts = [islandPoint(0)], d = 0, q, j;
+  for (var n=2; n<=LEVELS.length; n++){
+    for (;;){
+      d += 3;
+      if (d > ISLAND_LEN) return null;
+      q = islandPoint(d);
+      for (j=0; j<pts.length && tileGap(pts[j], q, s, b) >= MAP_TILE; j++);
+      if (j === pts.length) break;
+    }
+    at.push(d); pts.push(q);
+  }
+  return at;
+}
+/* просвет между двумя плитками со звёздами (точки картинки), игровые единицы */
+function tileGap(p, q, s, b){
+  var dx = Math.abs(p.x - q.x)*s - 2*b.side, dy = Math.abs(p.y - q.y)*s - b.up - b.down;
+  return Math.hypot(Math.max(0, dx), Math.max(0, dy));
+}
+function islandScale(){ if (!MAP_SPOTS) mapLayout(); return MAP_S; }
+function levelSpot(n){ if (!MAP_SPOTS) mapLayout(); return islandPoint(MAP_SPOTS[n - 1]); }
 
 /* Прокрутка. MAP_AT — какая высота картинки (в её пикселях) стоит посередине
    между шапкой и низом экрана, MAP_V — скорость после броска пальцем, пикс./с */
@@ -161,7 +198,7 @@ function drawMap(){
 function mapTile(n, x, y, w, cur){
   var open = isOpen(n), p = PROG[n], now = n === cur && !p;
   if (!open) w *= 0.78;
-  var h = w*1.1, X = x - w/2, Y = y - h/2;
+  var h = w*TILE_H, X = x - w/2, Y = y - h/2;
   ctx.save();
   if (now){                               /* текущий: под плиткой мягко пульсирует свет */
     var r = w*(1.05 + 0.08*Math.sin(S.time*3)), g = ctx.createRadialGradient(x, y, w*0.3, x, y, r);
@@ -176,8 +213,8 @@ function mapTile(n, x, y, w, cur){
   if (open){
     outlined(String(n), x, y + w*0.17, w*0.5, "#fff");
     /* звёзды целиком под плиткой, на тёмной подложке: пустые тоже видны на любом фоне */
-    var r = w*0.19, sy = Y + h + r*1.35;
-    roundRect(x - r*3.6, sy - r*1.25, r*7.2, r*2.5, r*1.25);
+    var r = w*TILE_STAR, sy = Y + h + r*(0.1 + PILL_H/2);
+    roundRect(x - r*PILL_W/2, sy - r*PILL_H/2, r*PILL_W, r*PILL_H, r*PILL_H/2);
     ctx.fillStyle = "rgba(25,12,4,.72)"; ctx.fill();
     starRow(x, sy, r, p ? p.s : 0);
     hit(X - w*0.3, Y - w*0.3, w*1.6, h + w*0.9, tap(function(){ playLevel(n); }), now ? "main" : "");
