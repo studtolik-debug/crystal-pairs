@@ -6,7 +6,7 @@
    прямо при рисовании (hit, btn): что нарисовано последним кадром, то и
    нажимается. Правила уровней — в rules.js, данные — в levels.js и daily.js,
    жизни, монеты и дни подряд — в wallet.js, лёд и предметы рисует art.js,
-   карту острова с уровнями — map.js.
+   карту острова с уровнями — map.js, фургон на ней — van.js.
 
    Заказ дня — тоже уровень: у него LV.n = 0, а LV.day — номер дня. */
 "use strict";
@@ -114,10 +114,12 @@ function goMenu(){
   showcase();
   SCREEN = "menu"; openPanel("");
 }
-/* из книги — на то же место карты, иначе карта подъезжает к текущему уровню */
+/* из книги — на то же место карты, иначе карта подъезжает к фургону */
 function goLevels(){
+  var from = SCREEN === "play" && LV ? LV.n : 0;
   if (SCREEN === "play") showcase();
-  if (SCREEN !== "book") mapFocus();
+  if (SCREEN === "book") vanBack();
+  else if (SCREEN !== "levels"){ vanEnter(from); mapFocus(); }
   SCREEN = "levels"; openPanel("");
 }
 function goBook(){ SCREEN = "book"; openPanel(""); }
@@ -192,7 +194,7 @@ function lifeBtn(y){
 /* раз в кадр: ждём, пока долетит последний коктейль, и показываем итог */
 function uiTick(dt){
   PANEL_T += dt;
-  if (SCREEN === "levels") mapTick(dt);
+  if (SCREEN === "levels"){ mapTick(dt); vanTick(dt); }
   walletTick();
   if (!LV || SCREEN !== "play") return;
   var i;

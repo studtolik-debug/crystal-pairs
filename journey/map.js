@@ -3,7 +3,7 @@
    сундуком. Карта выше экрана и прокручивается пальцем или колесом мыши.
 
    Дорожка — одна сплошная линия, а уровень — место на ней: сколько пройти от
-   начала. По этой же линии от уровня к уровню будет ездить фургон. */
+   начала. По этой же линии от уровня к уровню ездит фургон (van.js). */
 "use strict";
 
 /* Всё в пикселях картинки (PICTURES.island).
@@ -102,8 +102,8 @@ function mapClamp(){
   if (MAP_AT < lo || MAP_AT > hi) MAP_V = 0;
   MAP_AT = Math.max(lo, Math.min(hi, MAP_AT));
 }
-/* при входе на карту посередине — текущий уровень */
-function mapFocus(){ MAP_AT = levelSpot(nextLevel()).y; MAP_V = 0; }
+/* при входе на карту посередине — уровень, у которого фургон (или куда он поедет) */
+function mapFocus(){ MAP_AT = levelSpot(VAN.n).y; MAP_V = 0; }
 /* Как картинка лежит на экране: s — масштаб, x, y — левый верхний угол */
 function islandView(){
   mapClamp();
@@ -139,7 +139,7 @@ function mapDrop(tapped){
 /* колесо мыши: dy в игровых единицах */
 function mapWheel(dy){
   if (SCREEN !== "levels" || PANEL) return;
-  MAP_AT += dy/islandScale(); MAP_V = 0; mapClamp();
+  MAP_AT += dy/islandScale(); MAP_V = 0; VAN.follow = false; mapClamp();
 }
 /* после броска карта едет сама и плавно тормозит */
 function mapTick(dt){
@@ -172,10 +172,17 @@ function drawMap(){
   drawIsland(v);
   if (!ISLAND_AT) islandMeasure();
   for (var s=0; s<STOPS.length; s++) islandSign(s, v.x + ISLAND.signs[s][0]*v.s, v.y + ISLAND.signs[s][1]*v.s);
-  /* сверху вниз: нижние плитки ближе и ложатся поверх */
+  /* сверху вниз: нижние плитки ближе и ложатся поверх. Фургон — между ними:
+     плитки выше его колёс под ним, ниже — поверх него */
+  var van = vanFoot(), p;
   for (n=LEVELS.length; n>=1; n--){
-    var p = levelSpot(n);
-    mapTile(n, v.x + p.x*v.s, v.y + p.y*v.s, MAP_TILE, cur);
+    p = levelSpot(n);
+    if (p.y <= van.y) mapTile(n, v.x + p.x*v.s, v.y + p.y*v.s, MAP_TILE, cur);
+  }
+  drawVan(v.x + van.x*v.s, v.y + van.y*v.s);
+  for (n=LEVELS.length; n>=1; n--){
+    p = levelSpot(n);
+    if (p.y > van.y) mapTile(n, v.x + p.x*v.s, v.y + p.y*v.s, MAP_TILE, cur);
   }
 
   /* шапка: картинка под ней темнее, чтобы читались надписи */
@@ -217,7 +224,7 @@ function mapTile(n, x, y, w, cur){
     roundRect(x - r*PILL_W/2, sy - r*PILL_H/2, r*PILL_W, r*PILL_H, r*PILL_H/2);
     ctx.fillStyle = "rgba(25,12,4,.72)"; ctx.fill();
     starRow(x, sy, r, p ? p.s : 0);
-    hit(X - w*0.3, Y - w*0.3, w*1.6, h + w*0.9, tap(function(){ playLevel(n); }), now ? "main" : "");
+    hit(X - w*0.3, Y - w*0.3, w*1.6, h + w*0.9, tap(function(){ vanGo(n, true); }), now ? "main" : "");
   } else {
     lock(x, y - h*0.12, w/46);
     text(String(n), x, Y + h*0.88, "700 " + Math.round(w*0.3) + "px", "rgba(255,220,170,.75)");
