@@ -177,7 +177,7 @@ function drawFlyers(){
     ctx.globalAlpha = Math.min(1, t*6);
     ctx.shadowColor = "rgba(255,200,120,.8)"; ctx.shadowBlur = 14;
     if (f.icon) drawFruitIcon(f.icon, x, y, FRUITS[f.icon].r*2*(1 - e) + 30*e, ctx.globalAlpha);
-    else drawCocktail(x, y, s, f.need && RECIPES[f.need.id].tint);
+    else drawCocktail(x, y, s, f.need && f.need.id);
     ctx.restore();
   }
 }
