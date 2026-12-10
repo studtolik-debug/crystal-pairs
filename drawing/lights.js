@@ -14,11 +14,14 @@ var BULBS = [];
    Вода видна от горизонта до барной стойки (SEA_Y1), и сквозь кувшин тоже. */
 var SEA_Y1 = 648;
 var GLINTS = [];
+var GLINT_SUN = "#ffd9a0";
 for (var gi=0; gi<40; gi++){
   var gd = Math.random();
   GLINTS.push({ x: SUN.x + (Math.random()-0.5)*(30 + gd*170), y: HORIZON + 6 + gd*gd*(SEA_Y1 - HORIZON - 12),
-    w: 6 + Math.random()*18*(0.4+gd), p: Math.random()*6.28, s: 1.5 + Math.random()*2.5, c: "#ffd9a0", a: 0.55 });
+    w: 6 + Math.random()*18*(0.4+gd), p: Math.random()*6.28, s: 1.5 + Math.random()*2.5, c: GLINT_SUN, a: 0.55, sun: true });
 }
+/* дорожка бликов под цвет светила на фоне (см. BACKDROPS) */
+function tintGlints(c){ for (var i=0; i<GLINTS.length; i++) if (GLINTS[i].sun) GLINTS[i].c = c; }
 for (gi=0; gi<46; gi++){
   var gr = Math.random();
   GLINTS.push({ x: 42 + Math.random()*(W - 84), y: HORIZON + 8 + gr*(SEA_Y1 - HORIZON - 14),

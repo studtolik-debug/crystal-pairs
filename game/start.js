@@ -8,10 +8,10 @@ whenFontsReady(function(){          /* иначе надписи на ящике
   buildScene();
   fitView(true);                    /* размер канвы, полосы фона, раскладка панелей и лестница */
   loadFruitArt();
-  loadSceneArt();
+  loadSceneArt();                   /* слои кувшина; фон ставит меню (showcase) */
   /* звёзды, сердца, сундуки, предметы, перекладина и прочее. Ящик, предметы и
      перекладина запечены заранее — перепечь их уже с картинками */
-  loadPictures(function(){ buildPictureSprites(); bakeBg(); });
+  loadPictures(function(){ buildPictureSprites(); bakeBg(); splashReady(); });
   uiStart();                        /* кувшин для меню и сохранённый прогресс */
   requestAnimationFrame(frame);
 

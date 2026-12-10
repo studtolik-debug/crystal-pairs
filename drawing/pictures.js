@@ -1,5 +1,5 @@
 /* Картинки интерфейса, предметов и перекладины: значки, кнопки, рамки, сундуки,
-   лёд. Пока картинка грузится (или если не загрузилась — например, в
+   лёд, карта острова. Пока картинка грузится (или если не загрузилась — например, в
    версии-артефакте без папки images/), рисуется прежний рисунок, сделанный кодом. */
 "use strict";
 
@@ -36,7 +36,8 @@ var PICTURES = {
   tileLocked:  "images/interface/tile-locked.png",
   bamboo:      "images/interface/bamboo-frame.png",
   plate:       "images/interface/plate.png",
-  ice:         "images/ice/cube.png"
+  ice:         "images/ice/cube.png",
+  island:      "images/backgrounds/island-map.webp"
 };
 var PIC = {};                             /* загруженные картинки по тем же именам */
 /* done() — когда пришли все картинки (или какие-то не пришли): то, что
