@@ -1,5 +1,5 @@
 /* Картинки интерфейса, предметов и перекладины: значки, кнопки, рамки, сундуки,
-   лёд, карта острова. Пока картинка грузится (или если не загрузилась — например, в
+   лёд, карта острова, фургон на ней. Пока картинка грузится (или если не загрузилась — например, в
    версии-артефакте без папки images/), рисуется прежний рисунок, сделанный кодом. */
 "use strict";
 
@@ -37,7 +37,12 @@ var PICTURES = {
   bamboo:      "images/interface/bamboo-frame.png",
   plate:       "images/interface/plate.png",
   ice:         "images/ice/cube.png",
-  island:      "images/backgrounds/island-map.webp"
+  island:      "images/backgrounds/island-map.webp",
+  vanUp:        "images/van/van-up.webp",
+  vanUpRight:   "images/van/van-up-right.webp",
+  vanRight:     "images/van/van-right.webp",
+  vanDownRight: "images/van/van-down-right.webp",
+  vanDown:      "images/van/van-down.webp"
 };
 var PIC = {};                             /* загруженные картинки по тем же именам */
 /* done() — когда пришли все картинки (или какие-то не пришли): то, что
