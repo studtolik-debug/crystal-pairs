@@ -16,24 +16,27 @@ function spriteCanvas(box, fn){
   return c;
 }
 function buildSprites(){
-  for (var i=0;i<FRUITS.length;i++){
-    (function(tier){
-      var d = FRUITS[tier], box = (d.r + SPRITE_PAD) * 2;
-      var body = spriteCanvas(box, function(){
-        ctx.shadowColor = "rgba(0,0,0,.35)"; ctx.shadowBlur = 6; ctx.shadowOffsetY = 3;
-        if (d.crate) drawCrate(d.r);
-        else if (d.item) drawItem(d.item, d.r);
-        else {
-          /* тень одним тёмным силуэтом, чтобы полупрозрачное стекло не дало двойную */
-          bodyPath(tier, d.r); ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.fill();
-          ctx.shadowColor = "rgba(0,0,0,0)";
-          drawFruitBody(tier, d.r);
-        }
-      });
-      var gloss = d.crate || d.item ? null : spriteCanvas(box, function(){ drawGloss(tier, d.r); });
-      SPRITES[tier] = { body: body, gloss: gloss, box: box };
-    })(i);
-  }
+  for (var i=0;i<FRUITS.length;i++) buildSprite(i);
+}
+function buildSprite(tier){
+  var d = FRUITS[tier], box = (d.r + SPRITE_PAD) * 2;
+  var body = spriteCanvas(box, function(){
+    ctx.shadowColor = "rgba(0,0,0,.35)"; ctx.shadowBlur = 6; ctx.shadowOffsetY = 3;
+    if (d.crate) drawCrate(d.r);
+    else if (d.item) drawItem(d.item, d.r);
+    else {
+      /* тень одним тёмным силуэтом, чтобы полупрозрачное стекло не дало двойную */
+      bodyPath(tier, d.r); ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.fill();
+      ctx.shadowColor = "rgba(0,0,0,0)";
+      drawFruitBody(tier, d.r);
+    }
+  });
+  var gloss = d.crate || d.item ? null : spriteCanvas(box, function(){ drawGloss(tier, d.r); });
+  SPRITES[tier] = { body: body, gloss: gloss, box: box };
+}
+/* ящик и супер-предметы рисуются картинками из pictures.js: перепечь, когда те пришли */
+function buildPictureSprites(){
+  for (var i=0;i<FRUITS.length;i++) if (FRUITS[i].crate || FRUITS[i].item) buildSprite(i);
 }
 
 /* Картинки фруктов. Пока картинка грузится (или если не загрузилась —

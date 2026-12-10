@@ -4,6 +4,8 @@
 "use strict";
 
 function drawCocktail(x, y, s, tint){
+  /* без цвета рецепта — просто «коктейль» бесконечной игры: радужный бокал с картинки */
+  if (!tint && drawPicH("cocktail", x, y - s*0.08, s*2.3)) return;
   ctx.save();
   ctx.translate(x, y); ctx.scale(s/20, s/20);
   ctx.lineCap = "round"; ctx.lineJoin = "round";

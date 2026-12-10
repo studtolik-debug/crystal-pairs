@@ -9,7 +9,9 @@ whenFontsReady(function(){          /* иначе надписи на ящике
   fitView(true);                    /* размер канвы, полосы фона, раскладка панелей и лестница */
   loadFruitArt();
   loadSceneArt();
-  loadPictures();                   /* звёзды, сердца, монета, лёд и прочее «Путешествия» */
+  /* звёзды, сердца, сундуки, предметы, перекладина и прочее. Ящик, предметы и
+     перекладина запечены заранее — перепечь их уже с картинками */
+  loadPictures(function(){ buildPictureSprites(); bakeBg(); });
   uiStart();                        /* кувшин для меню и сохранённый прогресс */
   requestAnimationFrame(frame);
 

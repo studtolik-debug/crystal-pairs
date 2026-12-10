@@ -32,14 +32,16 @@ function drawRecords(){
   }
 
   /* крестик */
-  ctx.beginPath(); ctx.arc(REC_CLOSE.x, REC_CLOSE.y, REC_CLOSE.r, 0, 6.283);
-  ctx.strokeStyle = "rgba(255,200,130,.45)"; ctx.lineWidth = 1.4; ctx.stroke();
-  ctx.strokeStyle = "#ffe0b0"; ctx.lineWidth = 2;
-  var q = 5.5;
-  ctx.beginPath();
-  ctx.moveTo(REC_CLOSE.x-q, REC_CLOSE.y-q); ctx.lineTo(REC_CLOSE.x+q, REC_CLOSE.y+q);
-  ctx.moveTo(REC_CLOSE.x+q, REC_CLOSE.y-q); ctx.lineTo(REC_CLOSE.x-q, REC_CLOSE.y+q);
-  ctx.stroke();
+  if (!drawPic("close", REC_CLOSE.x, REC_CLOSE.y, 26)){
+    ctx.beginPath(); ctx.arc(REC_CLOSE.x, REC_CLOSE.y, REC_CLOSE.r, 0, 6.283);
+    ctx.strokeStyle = "rgba(255,200,130,.45)"; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.strokeStyle = "#ffe0b0"; ctx.lineWidth = 2;
+    var q = 5.5;
+    ctx.beginPath();
+    ctx.moveTo(REC_CLOSE.x-q, REC_CLOSE.y-q); ctx.lineTo(REC_CLOSE.x+q, REC_CLOSE.y+q);
+    ctx.moveTo(REC_CLOSE.x+q, REC_CLOSE.y-q); ctx.lineTo(REC_CLOSE.x-q, REC_CLOSE.y+q);
+    ctx.stroke();
+  }
 
   if (!hist.length){
     ctx.font = "600 14px " + UI_FONT;

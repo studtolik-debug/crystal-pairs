@@ -1,9 +1,25 @@
-/* Картинки интерфейса: значки, кнопки, рамки окон и табличек, плитки уровней, лёд.
-   Пока картинка грузится (или если не загрузилась — например, в версии-артефакте
-   без папки images/), рисуется прежний рисунок, сделанный кодом. */
+/* Картинки интерфейса, предметов и перекладины: значки, кнопки, рамки, сундуки,
+   лёд. Пока картинка грузится (или если не загрузилась — например, в
+   версии-артефакте без папки images/), рисуется прежний рисунок, сделанный кодом. */
 "use strict";
 
 var PICTURES = {
+  chest:       "images/interface/chest.png",
+  chestOpen:   "images/interface/chest-open.png",
+  close:       "images/interface/close.png",
+  back:        "images/interface/back.png",
+  book:        "images/interface/book.png",
+  trophy:      "images/interface/trophy.png",
+  pause:       "images/interface/pause.png",
+  soundOn:     "images/interface/sound-on.png",
+  soundOff:    "images/interface/sound-off.png",
+  rail:        "images/dropper/rail.png",
+  clothespin:  "images/dropper/clothespin.png",
+  crate:       "images/items/crate.png",
+  carambola:   "images/items/carambola.png",
+  shaker:      "images/items/shaker.png",
+  chili:       "images/items/chili.png",
+  cocktail:    "images/cocktails/rainbow.png",
   star:        "images/interface/star.png",
   starEmpty:   "images/interface/star-empty.png",
   heart:       "images/interface/heart.png",
@@ -23,10 +39,15 @@ var PICTURES = {
   ice:         "images/ice/cube.png"
 };
 var PIC = {};                             /* загруженные картинки по тем же именам */
-function loadPictures(){
+/* done() — когда пришли все картинки (или какие-то не пришли): то, что
+   запечено заранее, надо перепечь уже с ними */
+function loadPictures(done){
+  var left = Object.keys(PICTURES).length;
+  function one(){ if (--left === 0 && done) done(); }
   for (var k in PICTURES) (function(k){
     var im = new Image();
-    im.onload = function(){ PIC[k] = im; };
+    im.onload = function(){ PIC[k] = im; one(); };
+    im.onerror = one;
     im.src = PICTURES[k];
   })(k);
 }
@@ -41,6 +62,11 @@ function drawPic(k, x, y, w){
   ctx.drawImage(im, x - w/2, y - h/2, w, h);
   ctx.imageSmoothingQuality = q;
   return true;
+}
+/* то же, но задана высота: для высоких картинок вроде бокала и шейкера */
+function drawPicH(k, x, y, h){
+  var im = PIC[k];
+  return !!im && drawPic(k, x, y, h*im.width/im.height);
 }
 
 /* Рамки и кнопки тянутся под любой размер: картинка режется на девять кусков,

@@ -31,11 +31,14 @@ function bakeLadder(){
   });
 }
 
-/* круглая кнопка: рисуется в своей точке и масштабе, icon() — в её центре */
+/* круглая кнопка: рисуется в своей точке и масштабе, icon() — в её центре.
+   ROUND_BTN — поперечник картинки. На коротком экране кнопки стоят в ряд через
+   42 единицы (layout.js), а справа сразу лестница: шире 40 они бы наезжали */
+var ROUND_BTN = 40;
 function roundBtn(b, icon){
   ctx.save();
   ctx.translate(b.x, b.y); ctx.scale(b.u, b.u);
-  if (!drawPic("buttonRound", 0, 0, 44)){
+  if (!drawPic("buttonRound", 0, 0, ROUND_BTN)){
     ctx.beginPath(); ctx.arc(0, 0, 19, 0, 6.283);
     ctx.fillStyle = "rgba(25,12,4,.62)"; ctx.fill();
     ctx.strokeStyle = "rgba(255,210,150,.4)"; ctx.lineWidth = 1.2; ctx.stroke();
@@ -45,6 +48,7 @@ function roundBtn(b, icon){
 }
 function drawSoundBtn(b){
   roundBtn(b, function(){
+    if (drawPic(muted ? "soundOff" : "soundOn", 1, 0, 24.5)) return;
     ctx.font = "700 12px " + UI_FONT; ctx.fillStyle = "#ffe0b0"; ctx.textAlign = "center";
     ctx.fillText(muted ? "OFF" : "ON", 0, 4);
   });
@@ -70,12 +74,14 @@ function drawCounterUi(){
   ctx.restore();
 
   roundBtn(BTN_MENU, function(){      /* пауза и выход в меню */
+    if (drawPicH("pause", 0, 0, 19)) return;
     ctx.fillStyle = "#ffe0b0";
     for (var i=-1;i<=1;i++) ctx.fillRect(-8, i*5.5 - 1.2, 16, 2.4);
   });
   drawSoundBtn(BTN_SOUND);
-  /* кнопка рекордов — три столбика пьедестала */
+  /* кнопка рекордов — кубок */
   if (!LV) roundBtn(BTN_REC, function(){
+    if (drawPic("trophy", 0, 0, 23)) return;
     ctx.fillStyle = "#ffd75e";
     ctx.fillRect(-9,   1, 5, 6);
     ctx.fillRect(-2.5, -5, 5, 12);

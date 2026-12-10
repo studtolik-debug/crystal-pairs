@@ -67,9 +67,11 @@ function drawDropper(){
     ctx.beginPath(); ctx.moveTo(clipX, RAIL_Y + 10); ctx.lineTo(x + hx, fy + hy + 1); ctx.stroke();
     drawFruit(t, x, fy, r*k, sway, e, itemGlow(t));
   }
-  /* прищепка */
-  ctx.fillStyle = "#c98f4c"; roundRect(clipX - 4.5, RAIL_Y - 9, 9, 22, 3); ctx.fill();
-  ctx.strokeStyle = "#5a3412"; ctx.lineWidth = 1; ctx.stroke();
-  ctx.fillStyle = "#8a8f96"; ctx.fillRect(clipX - 5, RAIL_Y - 1, 10, 3);
+  /* прищепка: сидит на перекладине, губки внизу обхватывают бамбук */
+  if (!drawPicH("clothespin", clipX, RAIL_Y - 6, 34)){
+    ctx.fillStyle = "#c98f4c"; roundRect(clipX - 4.5, RAIL_Y - 9, 9, 22, 3); ctx.fill();
+    ctx.strokeStyle = "#5a3412"; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = "#8a8f96"; ctx.fillRect(clipX - 5, RAIL_Y - 1, 10, 3);
+  }
   ctx.restore();
 }

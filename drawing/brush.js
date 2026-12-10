@@ -1,4 +1,4 @@
-/* Общие приёмы рисования: цвет, фигуры, подложка окна, запечённый слой.
+/* Общие приёмы рисования: цвет, фигуры, подложка окна и кнопки, запечённый слой.
    Здесь же plural — слово при числе: 1 фрукт, 2 фрукта, 5 фруктов. */
 "use strict";
 
@@ -41,6 +41,31 @@ function cardBg(x, y, w, h){
   ctx.fillStyle = g; ctx.fill();
   ctx.strokeStyle = "rgba(255,200,130,.4)"; ctx.lineWidth = 2; ctx.stroke();
 }
+/* Кнопка без надписи: деревянная или главная оранжевая, которая мягко вспыхивает.
+   Одна на все экраны — и «Путешествия», и итогов бесконечной игры.
+   true — нарисована картинкой: на ней буквам нужна тень (buttonShadow) */
+function buttonFace(x, y, w, h, main){
+  var hot = Math.sin(S.time*3)*0.5 + 0.5;
+  if (drawFrame(main ? "buttonMain" : "button", x, y, w, h, h/144)){
+    if (main){
+      roundRect(x + 6, y + 5, w - 12, h*0.62, h*0.31);
+      ctx.fillStyle = "rgba(255,255,255," + 0.16*hot + ")"; ctx.fill();
+    }
+    return true;
+  }
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 10; ctx.shadowOffsetY = 4;
+  roundRect(x, y, w, h, Math.min(27, h/2));
+  var g = ctx.createLinearGradient(0, y, 0, y + h);
+  if (main){ g.addColorStop(0, "#ffa24a"); g.addColorStop(1, "#e0522a"); }
+  else { g.addColorStop(0, "#8c5626"); g.addColorStop(1, "#5a3110"); }
+  ctx.fillStyle = g; ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = main ? "rgba(255,255,255," + (0.3 + 0.3*hot) + ")" : "rgba(255,210,150,.35)";
+  ctx.lineWidth = main ? 2 : 1.4; ctx.stroke();
+  return false;
+}
+function buttonShadow(){ ctx.shadowColor = "rgba(70,25,0,.75)"; ctx.shadowBlur = 3; ctx.shadowOffsetY = 1; }
 
 function plural(n, one, few, many){
   var a = n % 10, b = n % 100;

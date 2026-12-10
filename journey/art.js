@@ -80,7 +80,13 @@ function iceSprite(tier, layers){
 /* ============== СУПЕР-ПРЕДМЕТЫ ==============
    Гранёные, как и фрукты, и с мерцающим ореолом: подарок должно быть видно сразу. */
 function itemGlow(tier){ return tier > FRUIT_TOP ? 1.1 + 0.4*Math.sin(S.time*4) : 0; }
-function drawItem(id, r){ if (id === "star") drawStarfruit(r); else if (id === "shaker") drawShaker(r); else drawChili(r); }
+/* картинка предмета и её высота в радиусах тела: тело круглое, а перец и
+   шейкер вытянутые, поэтому они чуть выше круга и уже его */
+var ITEM_ART = { star: ["carambola", 2.25], shaker: ["shaker", 2.35], chili: ["chili", 2.4] };
+function drawItem(id, r){
+  if (drawPicH(ITEM_ART[id][0], 0, 0, r*ITEM_ART[id][1])) return;
+  if (id === "star") drawStarfruit(r); else if (id === "shaker") drawShaker(r); else drawChili(r);
+}
 
 /* ломаная или многоугольник из [x, y, x, y, ...] в долях r */
 function poly(r, p, open){
@@ -267,6 +273,17 @@ function drawChest(x, y, r, open, glow){
     var g = ctx.createRadialGradient(0, top, 0, 0, top, r*1.8);
     g.addColorStop(0, "rgba(255,226,120," + 0.8*glow + ")"); g.addColorStop(1, "rgba(255,200,60,0)");
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, top, r*1.8, 0, 6.283); ctx.fill();
+  }
+  /* картинки: закрытый сундук и открытый с монетами. Открытый выше из-за
+     крышки, поэтому стоят они на одном дне. Пока крышка открывается, закрытый
+     сундук подпрыгивает и сменяется открытым */
+  if (PIC.chest && PIC.chestOpen){
+    var w = r*2.15, bot = w*PIC.chest.height/PIC.chest.width/2, k = open >= 0.5 ? "chestOpen" : "chest";
+    var hop = open > 0 && open < 1 ? Math.sin(open*Math.PI)*0.08 : 0;
+    ctx.translate(0, bot); ctx.scale(1 - hop*0.5, 1 + hop);
+    drawPic(k, 0, -w*PIC[k].height/PIC[k].width/2, w);
+    ctx.restore();
+    return;
   }
   /* крышка: закрытая лежит на коробе, открытая приподнята и видна ниже */
   ctx.save(); ctx.translate(0, top - open*r*0.42); ctx.scale(1, 1 - 0.4*open);
