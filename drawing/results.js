@@ -35,14 +35,12 @@ function drawOverlay(){
   ctx.fillStyle = rec ? "#9dffcf" : "rgba(255,215,160,.65)";
   ctx.fillText(rec ? "НОВЫЙ РЕКОРД!" : "рекорд: " + best, 240, 452);
 
-  var hot = Math.sin(S.time*3)*0.5+0.5;
-  roundRect(BTN.x, BTN.y, BTN.w, BTN.h, 27);
-  var g = ctx.createLinearGradient(0,BTN.y,0,BTN.y+BTN.h);
-  g.addColorStop(0,"#ffa24a"); g.addColorStop(1,"#e0522a");
-  ctx.fillStyle = g; ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255," + (0.3+0.3*hot) + ")"; ctx.lineWidth = 2; ctx.stroke();
+  /* та же главная кнопка, что в «Путешествии» */
+  ctx.save();
+  if (buttonFace(BTN.x, BTN.y, BTN.w, BTN.h, true)) buttonShadow();
   ctx.font = "700 19px " + UI_FONT;
-  ctx.fillStyle = "#fff"; ctx.fillText("Налить ещё", 240, BTN.y + 35);
+  ctx.fillStyle = "#fff"; ctx.fillText("Налить ещё", 240, BTN.y + 34);
+  ctx.restore();
   ctx.font = "600 16px " + UI_FONT;
   ctx.fillStyle = "rgba(255,220,170,.85)"; ctx.fillText("В меню", 240, BTN2.y + 27);
   ctx.restore();

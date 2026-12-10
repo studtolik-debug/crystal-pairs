@@ -567,29 +567,11 @@ var HITS = [];
 function hit(x, y, w, h, fn, role){ HITS.push({ x:x, y:y, w:w, h:h, fn:fn, role:role || "" }); }
 /* без fn кнопка бледная и не нажимается */
 function btn(x, y, w, h, label, sub, role, fn){
-  var main = role === "main", hot = Math.sin(S.time*3)*0.5 + 0.5, a = ctx.globalAlpha;
+  var main = role === "main", a = ctx.globalAlpha;
   if (!fn){ ctx.globalAlpha = a*0.6; main = false; }
-  if (drawFrame(main ? "buttonMain" : "button", x, y, w, h, h/144)){
-    if (main){                            /* главная кнопка мягко вспыхивает */
-      roundRect(x + 6, y + 5, w - 12, h*0.62, h*0.31);
-      ctx.fillStyle = "rgba(255,255,255," + 0.16*hot + ")"; ctx.fill();
-    }
-  } else {
-    ctx.save();
-    ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 10; ctx.shadowOffsetY = 4;
-    roundRect(x, y, w, h, Math.min(27, h/2));
-    var g = ctx.createLinearGradient(0, y, 0, y + h);
-    if (main){ g.addColorStop(0, "#ffa24a"); g.addColorStop(1, "#e0522a"); }
-    else { g.addColorStop(0, "#8c5626"); g.addColorStop(1, "#5a3110"); }
-    ctx.fillStyle = g; ctx.fill();
-    ctx.restore();
-    ctx.strokeStyle = main ? "rgba(255,255,255," + (0.3 + 0.3*hot) + ")" : "rgba(255,210,150,.35)";
-    ctx.lineWidth = main ? 2 : 1.4; ctx.stroke();
-  }
+  var pic = buttonFace(x, y, w, h, main);
   ctx.save();
-  if (PIC.button){                        /* на светлой кнопке-картинке буквам нужна тень */
-    ctx.shadowColor = "rgba(70,25,0,.75)"; ctx.shadowBlur = 3; ctx.shadowOffsetY = 1;
-  }
+  if (pic) buttonShadow();
   fitText(label, x + w/2, y + h/2 + (sub ? -1 : 7), w - 24, "700 19px", "#fff");
   if (sub) fitText(sub, x + w/2, y + h/2 + 19, w - 24, "600 13px", main ? "rgba(255,244,224,.95)" : "rgba(255,225,180,.85)");
   ctx.restore();
