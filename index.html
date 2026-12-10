@@ -14,6 +14,8 @@
 </head>
 <body>
 <div id="wrap"><canvas id="game"></canvas></div>
+<!-- заставка: видна сразу, пока игра готовится (game/splash.js) -->
+<div id="splash"><img src="images/backgrounds/splash.webp" alt=""></div>
 <!-- щуп для выреза под камеру и полоски «домой» на iPhone (см. fitView) -->
 <div id="safe" style="position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;
   padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)"></div>
@@ -28,6 +30,7 @@
 <script src="journey/rules.js"></script>
 <script src="journey/art.js"></script>
 <script src="journey/ui.js"></script>
+<script src="journey/map.js"></script>
 <!-- числа, фрукты, физика и правила бесконечной игры -->
 <script src="game/constants.js"></script>
 <script src="game/fruits.js"></script>
@@ -60,6 +63,7 @@
 <script src="drawing/results.js"></script>
 <!-- цикл и запуск. Ввод — последним: нажатия ловит уже запущенная игра -->
 <script src="game/loop.js"></script>
+<script src="game/splash.js"></script>
 <script src="game/start.js"></script>
 <script src="game/input.js"></script>
 <script src="game/offline.js"></script>

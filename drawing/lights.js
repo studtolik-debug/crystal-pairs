@@ -1,4 +1,4 @@
-/* Живой свет на фоне: блики на море и гирлянда. */
+/* Живой свет на фоне: блики на море, гирлянда, светлячки и искорки. */
 "use strict";
 
 var BULBS = [];
@@ -14,11 +14,14 @@ var BULBS = [];
    Вода видна от горизонта до барной стойки (SEA_Y1), и сквозь кувшин тоже. */
 var SEA_Y1 = 648;
 var GLINTS = [];
+var GLINT_SUN = "#ffd9a0";
 for (var gi=0; gi<40; gi++){
   var gd = Math.random();
   GLINTS.push({ x: SUN.x + (Math.random()-0.5)*(30 + gd*170), y: HORIZON + 6 + gd*gd*(SEA_Y1 - HORIZON - 12),
-    w: 6 + Math.random()*18*(0.4+gd), p: Math.random()*6.28, s: 1.5 + Math.random()*2.5, c: "#ffd9a0", a: 0.55 });
+    w: 6 + Math.random()*18*(0.4+gd), p: Math.random()*6.28, s: 1.5 + Math.random()*2.5, c: GLINT_SUN, a: 0.55, sun: true });
 }
+/* дорожка бликов под цвет светила на фоне (см. BACKDROPS) */
+function tintGlints(c){ for (var i=0; i<GLINTS.length; i++) if (GLINTS[i].sun) GLINTS[i].c = c; }
 for (gi=0; gi<46; gi++){
   var gr = Math.random();
   GLINTS.push({ x: 42 + Math.random()*(W - 84), y: HORIZON + 8 + gr*(SEA_Y1 - HORIZON - 14),
@@ -56,6 +59,52 @@ function makeBulbSprites(){
   }
 }
 
+/* Светлячки и искорки на картинке фона (flies, sparks в BACKDROPS, drawing/scene.js).
+   Светлячок за 5–7 секунд плавно разгорается жёлтым и так же гаснет.
+   Искорка — четырёхлучевая звёздочка: мягко вспыхивает на пару секунд, потом
+   пауза. У каждой точки свой темп, поэтому вместе они не мигают. */
+var FLIES = [], SPARKS = [], FLY_SPR = null, SPARK_SPR = {}, SPARK_C = "";
+function setTwinkles(flies, sparks, c){
+  function at(f0, df){ return function(p){ return { x: p[0], y: p[1], p: Math.random()*6.28, f: f0 + Math.random()*df }; }; }
+  FLIES = (flies || []).map(at(0.9, 0.35));
+  SPARKS = (sparks || []).map(at(0.55, 0.3));
+  SPARK_C = c || "#fff";
+  if (FLIES.length && !FLY_SPR) FLY_SPR = bake(-20, -20, 40, 40, function(){
+    var g = ctx.createRadialGradient(0,0,0, 0,0,20);
+    g.addColorStop(0, "rgba(255,246,170,1)"); g.addColorStop(0.18, "rgba(255,226,80,.85)");
+    g.addColorStop(0.5, "rgba(255,200,40,.25)"); g.addColorStop(1, "rgba(255,190,30,0)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0,0,20,0,6.283); ctx.fill();
+  });
+  if (SPARKS.length && !SPARK_SPR[SPARK_C]) SPARK_SPR[SPARK_C] = bake(-16, -16, 32, 32, function(){
+    var g = ctx.createRadialGradient(0,0,0, 0,0,7);
+    g.addColorStop(0, SPARK_C); g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0,0,7,0,6.283); ctx.fill();
+    var ray = ctx.createRadialGradient(0,0,0, 0,0,16);
+    ray.addColorStop(0, SPARK_C); ray.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = ray;
+    for (var k=0; k<2; k++){             /* два тонких луча крест-накрест, к концам тают */
+      ctx.beginPath(); ctx.moveTo(-16,0); ctx.quadraticCurveTo(0,-1.6, 16,0); ctx.quadraticCurveTo(0,1.6, -16,0); ctx.fill();
+      ctx.rotate(Math.PI/2);
+    }
+  });
+}
+function drawTwinkles(now){
+  var i, a, q;
+  for (i=0; i<FLIES.length; i++){
+    q = FLIES[i]; a = 0.5 - 0.5*Math.cos(now*q.f + q.p);
+    ctx.globalAlpha = a*a*0.9;
+    ctx.drawImage(FLY_SPR.cv, q.x - 20, q.y - 20, 40, 40);
+  }
+  for (i=0; i<SPARKS.length; i++){
+    q = SPARKS[i]; a = Math.sin(now*q.f + q.p);
+    if (a <= 0.02) continue;
+    a = a*a*a;
+    var r = 9 + 7*a;
+    ctx.globalAlpha = a;
+    ctx.drawImage(SPARK_SPR[SPARK_C].cv, q.x - r, q.y - r, r*2, r*2);
+  }
+}
+
 function drawLights(){
   var i;
   ctx.save();
@@ -68,6 +117,7 @@ function drawLights(){
     ctx.fillRect(gl.x - gl.w/2 + Math.sin(S.time*0.7 + gl.p)*4, gl.y, gl.w, gl.s);
   }
   var now = performance.now()/1000;
+  drawTwinkles(now);
   bulbBlink(now);
   for (i=0;i<BULBS.length;i++){
     var b = BULBS[i];

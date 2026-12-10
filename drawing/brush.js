@@ -33,7 +33,7 @@ function blit(b){ ctx.drawImage(b.cv, b.x, b.y, b.w, b.h); }
 function panelBg(x, y, w, h){
   if (!drawFrame("bamboo", x, y, w, h, 0.2)) cardBg(x, y, w, h);
 }
-/* тёмная карточка: остановки в списке уровней и окно, пока нет картинки */
+/* тёмная карточка: окно, пока нет картинки бамбуковой рамки */
 function cardBg(x, y, w, h){
   roundRect(x, y, w, h, 22);
   var g = ctx.createLinearGradient(0, y, 0, y + h);

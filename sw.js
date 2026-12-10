@@ -1,6 +1,6 @@
 /* Офлайн-кэш: после первой загрузки игра работает без сети.
    Версию бампать при изменении файлов, иначе телефон отдаст старую копию. */
-const CACHE = "fruitjug-v25";
+const CACHE = "fruitjug-v26";
 /* Все файлы игры. По этому же списку tools/build/build-www.js собирает www/. */
 const ASSETS = [
   "./",
@@ -11,6 +11,7 @@ const ASSETS = [
   "./journey/rules.js",
   "./journey/art.js",
   "./journey/ui.js",
+  "./journey/map.js",
   "./game/constants.js",
   "./game/fruits.js",
   "./game/jug.js",
@@ -21,6 +22,7 @@ const ASSETS = [
   "./game/physics.js",
   "./game/merge.js",
   "./game/loop.js",
+  "./game/splash.js",
   "./game/start.js",
   "./game/input.js",
   "./game/offline.js",
@@ -56,6 +58,13 @@ const ASSETS = [
   "./images/fruits/pineapple.png",
   "./images/fruits/watermelon.png",
   "./images/backgrounds/sunset-bar.jpg",
+  "./images/backgrounds/beach-bar.webp",
+  "./images/backgrounds/ice-cove.webp",
+  "./images/backgrounds/carambola-grove.webp",
+  "./images/backgrounds/shaker-bar.webp",
+  "./images/backgrounds/sunset-terrace.webp",
+  "./images/backgrounds/island-map.webp",
+  "./images/backgrounds/splash.webp",
   "./images/jug/jug-back.png",
   "./images/jug/jug-front.png",
   "./fonts/stick.woff2",

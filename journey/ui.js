@@ -1,16 +1,17 @@
-/* Экраны «Путешествия»: меню, список уровней, книга рецептов, заказ дня,
+/* Экраны «Путешествия»: меню, книга рецептов, заказ дня,
    сундуки, заказы над кувшином, предметы с собой, панели начала, паузы и
    итогов, подсказки и сохранённый прогресс.
 
    Рисуется на той же канве, что и игра, её же функциями. Кнопки объявляются
    прямо при рисовании (hit, btn): что нарисовано последним кадром, то и
    нажимается. Правила уровней — в rules.js, данные — в levels.js и daily.js,
-   жизни, монеты и дни подряд — в wallet.js, лёд и предметы рисует art.js.
+   жизни, монеты и дни подряд — в wallet.js, лёд и предметы рисует art.js,
+   карту острова с уровнями — map.js.
 
    Заказ дня — тоже уровень: у него LV.n = 0, а LV.day — номер дня. */
 "use strict";
 
-var SCREEN = "menu";                      /* menu | levels | book | play */
+var SCREEN = "menu";                      /* menu | levels (карта острова) | book | play */
 var PANEL = "";                           /* поверх экрана: intro | pause | win | lose | wait (нет жизней) | lives | day | chest */
 var PANEL_T = 0;                          /* секунд с открытия панели */
 var PANEL_GUARD = 0.35;                   /* сразу после открытия палец, занятый игрой, не должен ничего нажать */
@@ -45,7 +46,8 @@ function isOpen(n){ return n >= 1 && n <= LEVELS.length && (DEBUG || n === 1 || 
 /* первый непройденный; после всех — последний */
 function nextLevel(){ for (var n=1; n<LEVELS.length; n++) if (!PROG[n]) return n; return LEVELS.length; }
 function starSum(){ var s = 0; for (var n=1; n<=LEVELS.length; n++) if (PROG[n]) s += PROG[n].s; return s; }
-function stopName(n){ return STOPS[((n-1)/STOP_LEN)|0]; }
+function stopOf(n){ return ((n-1)/STOP_LEN)|0; }
+function stopName(n){ return STOPS[stopOf(n)]; }
 
 /* Книга рецептов: сколько каждого коктейля приготовлено, { breeze: 12, ... }.
    Рецепт открывается с первого бокала, даже если уровень потом проигран. */
@@ -98,6 +100,7 @@ function openPanel(name){ PANEL = name; PANEL_T = 0; HITS = []; keyDir = 0; aimi
 /* В меню стоит тот же кувшин с шестью разными фруктами: сливаться им не с чем */
 function showcase(){
   LV = null; reset();
+  useBackdrop("bar");
   var put = [[6,-62],[5,66],[4,8],[3,96],[2,-96],[1,30]];
   for (var i=0; i<put.length; i++){
     var x = CX + put[i][1], g = makeFruit(put[i][0], x, 0);
@@ -111,13 +114,16 @@ function goMenu(){
   showcase();
   SCREEN = "menu"; openPanel("");
 }
+/* из книги — на то же место карты, иначе карта подъезжает к текущему уровню */
 function goLevels(){
   if (SCREEN === "play") showcase();
+  if (SCREEN !== "book") mapFocus();
   SCREEN = "levels"; openPanel("");
 }
 function goBook(){ SCREEN = "book"; openPanel(""); }
 function playEndless(){
   LV = null;
+  useBackdrop("bar");
   if (ENDLESS){ S = ENDLESS; ENDLESS = null; } else reset();
   SCREEN = "play"; openPanel("");
 }
@@ -131,6 +137,7 @@ function playLevel(n, again){
     WANT = n; openPanel("wait");
     return;
   }
+  useBackdrop(STOP_BACKDROP[stopOf(n)]);
   beginLevel(n, LEVELS[n-1], again);
 }
 /* Заказ дня открывается после второй остановки: к этому времени игрок знает
@@ -139,6 +146,7 @@ var DAY_FROM = 10;
 function dayOpen(){ return isOpen(DAY_FROM + 1); }
 function playDay(again){
   var t = again === true ? LV.day : today();
+  useBackdrop(DAY_THEMES[weekday(t)].bg);
   dayStart(t);
   beginLevel(0, dayOrder(t), again);
   LV.day = t;
@@ -184,6 +192,7 @@ function lifeBtn(y){
 /* раз в кадр: ждём, пока долетит последний коктейль, и показываем итог */
 function uiTick(dt){
   PANEL_T += dt;
+  if (SCREEN === "levels") mapTick(dt);
   walletTick();
   if (!LV || SCREEN !== "play") return;
   var i;
@@ -602,7 +611,7 @@ function drawUi(){
   ctx.save();
   ctx.textBaseline = "alphabetic";
   if (SCREEN === "menu") drawMenu();
-  else if (SCREEN === "levels") drawLevels();
+  else if (SCREEN === "levels") drawMap();
   else if (SCREEN === "book") drawBook();
   if (PANEL){
     HITS = [];                            /* под панелью ничего не нажимается */
@@ -660,11 +669,15 @@ function drawDayButton(x, y, w, h){
   ctx.restore();
 }
 
-/* шапка списка и книги: стрелка назад, заголовок, строка под ним.
+/* шапка книги: экран затемнён, сверху стрелка назад и заголовок.
    Возвращает y, с которого начинается содержимое */
 function header(title, back){
-  var y = -OY + SAFE_TOP + 40;
   ctx.fillStyle = "rgba(14,6,2,.66)"; fillView();
+  return headerBar(title, back);
+}
+/* стрелка назад и заголовок без затемнения: на карте под ними остров */
+function headerBar(title, back){
+  var y = -OY + SAFE_TOP + 40;
   disc(44, y);
   if (!drawPic("back", 43, y, 28)){
     ctx.strokeStyle = "#ffe0b0"; ctx.lineWidth = 3; ctx.lineCap = ctx.lineJoin = "round";
@@ -678,48 +691,6 @@ function disc(x, y){
   if (drawPic("buttonRound", x, y, 50)) return;
   ctx.beginPath(); ctx.arc(x, y, 22, 0, 6.283); ctx.fillStyle = "rgba(25,12,4,.7)"; ctx.fill();
   ctx.strokeStyle = "rgba(255,210,150,.5)"; ctx.lineWidth = 1.4; ctx.stroke();
-}
-/* Пять остановок делят высоту экрана поровну: на 3:5 тесно, на вытянутом
-   телефоне просторно, прокрутки нет нигде */
-function drawLevels(){
-  var y = header("Солнечный остров", goMenu), hy = y - 44, bot = VH - OY - SAFE_BOT - 12;
-  livesPill(122, hy + 30, 0);
-  star5(206, hy + 29, 9, true);
-  text(starSum() + " из " + LEVELS.length*3, 252, hy + 35, "700 16px", "#ffe9a8");
-  pill(352, hy + 30, "coin", String(WALLET.coins), 0);
-  y += 8;
-  /* книга рецептов */
-  disc(W - 44, hy);
-  bookIcon(W - 44, hy);
-  hit(W - 74, hy - 30, 60, 60, tap(goBook));
-
-  var N = LEVELS.length/STOP_LEN, B = Math.min(180, (bot - y)/N), roomy = B > 160, hd = roomy ? 50 : 34;
-  var cur = nextLevel(), tw = 78, th = Math.min(100, B - 18 - hd), gap = 9, x0 = (W - 5*tw - 4*gap)/2;
-  y += (bot - y - B*N)/2;
-  for (var s=0; s<N; s++, y+=B){
-    cardBg(14, y, W - 28, B - 8);
-    text(STOPS[s], 240, y + (roomy ? 34 : 24), "700 " + (roomy ? 19 : 17) + "px", "#ffe9a8");
-    stopChest(s, y + (roomy ? 28 : 18));
-    for (var i=0; i<STOP_LEN; i++) levelTile(s*STOP_LEN + i + 1, x0 + i*(tw + gap), y + hd, tw, th, cur);
-  }
-}
-/* сундук остановки справа от её названия: сколько звёзд собрано, а готовый подпрыгивает */
-var CHEST = 0, CHEST_PAY = 0;
-function stopChest(s, y){
-  var ready = chestReady(PROG, s), got = WALLET.chests[s], x = 434;
-  if (!got){
-    star5(363, y - 1, 7, true);
-    text(stopStars(PROG, s) + "/" + STOP_LEN*3, 391, y + 4, "700 14px", ready ? "#ffe07a" : "rgba(255,230,190,.8)");
-  }
-  ctx.save();
-  if (!ready) ctx.globalAlpha *= got ? 0.55 : 0.8;
-  drawChest(x, y - (ready ? Math.abs(Math.sin(S.time*4))*4 : 0), ready ? 15 : 13, got ? 1 : 0, ready ? 0.75 + 0.25*Math.sin(S.time*4) : 0);
-  ctx.restore();
-  hit(346, y - 18, 112, 34, tap(function(){
-    CHEST = s; CHEST_PAY = openChest(PROG, s);
-    openPanel("chest");
-    if (CHEST_PAY) sfxWin();
-  }));
 }
 function drawChestPanel(){
   var got = WALLET.chests[CHEST], t = CHEST_PAY ? Math.min(1, Math.max(0, (PANEL_T - 0.4)/0.35)) : got ? 1 : 0;
@@ -781,39 +752,6 @@ function drawBook(){
     text("приготовлено " + n, x + 144, cy + 35, "600 12.5px", "rgba(255,220,170,.75)");
   }
 }
-function levelTile(n, x, y, w, h, cur){
-  var open = isOpen(n), p = PROG[n], now = n === cur && !p;
-  ctx.save();
-  if (drawFrame(now ? "tileCurrent" : open ? "tileOpen" : "tileLocked", x, y, w, h, w/200)){
-    if (now){                             /* текущий уровень мягко вспыхивает */
-      roundRect(x + 9, y + 9, w - 18, h - 22, 8);
-      ctx.fillStyle = "rgba(255,255,255," + 0.12*(0.5 + 0.5*Math.sin(S.time*3)) + ")"; ctx.fill();
-    }
-  } else {
-    if (!open) ctx.globalAlpha = 0.55;
-    roundRect(x, y, w, h, 14);
-    var g = ctx.createLinearGradient(0, y, 0, y + h);
-    if (now){ g.addColorStop(0, "#ffa24a"); g.addColorStop(1, "#e0522a"); }
-    else if (open){ g.addColorStop(0, "#9c6230"); g.addColorStop(1, "#633713"); }
-    else { g.addColorStop(0, "#3a2414"); g.addColorStop(1, "#26160b"); }
-    ctx.fillStyle = g; ctx.fill();
-    ctx.strokeStyle = now ? "rgba(255,255,255," + (0.5 + 0.35*Math.sin(S.time*3)) + ")" : "rgba(255,210,150,.3)";
-    ctx.lineWidth = now ? 2.4 : 1.2; ctx.stroke();
-  }
-  if (open){
-    outlined(String(n), x + w/2, y + h*0.52, 29, "#fff");
-    starRow(x + w/2, y + h*0.78, 9, p ? p.s : 0);
-    hit(x, y, w, h, tap(function(){ playLevel(n); }), now ? "main" : "");
-  } else {
-    var a = ctx.globalAlpha;              /* замок ярче бледной плитки */
-    ctx.globalAlpha = Math.max(a, 0.85);
-    lock(x + w/2, y + h*0.38, 1.2);
-    ctx.globalAlpha = a;
-    text(String(n), x + w/2, y + h*0.86, "700 15px", "rgba(255,220,170,.6)");
-  }
-  ctx.restore();
-}
-
 /* строка заказа: бокал, имя, фрукты рецепта, сколько */
 function orderRow(y, o, left){
   var R = RECIPES[o.id];

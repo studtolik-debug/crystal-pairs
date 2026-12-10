@@ -15,6 +15,7 @@ function near(p, b, pad){
 function inBox(p, b){ return p.x > b.x && p.x < b.x + b.w && p.y > b.y && p.y < b.y + b.h; }
 
 cv.addEventListener("pointermove", function(e){
+  if (MAP_DRAG){ mapMove(toLocal(e)); return; }   /* карта острова едет за пальцем */
   if (e.pointerType === "touch" && !aiming) return;   /* палец не «водит» мышью просто так */
   S.aimX = toLocal(e).x;
 });
@@ -22,13 +23,18 @@ cv.addEventListener("pointermove", function(e){
 /* На мыши фрукт едет за курсором, поэтому клик = бросок.
    На тач-экране ведёшь пальцем — фрукт едет за ним, отпускаешь — падает. */
 cv.addEventListener("pointerup", function(e){
+  if (MAP_DRAG){ mapDrop(true); return; }
   if (!aiming) return;
   aiming = false;
   S.aimX = toLocal(e).x;
   fire();
 });
-cv.addEventListener("pointercancel", function(){ aiming = false; });
-cv.addEventListener("pointerleave", function(){ aiming = false; });
+cv.addEventListener("pointercancel", function(){ aiming = false; mapDrop(false); });
+cv.addEventListener("pointerleave", function(){ aiming = false; mapDrop(false); });
+cv.addEventListener("wheel", function(e){
+  e.preventDefault();
+  mapWheel(e.deltaY*(e.deltaMode ? 40 : 1)*VH/cv.getBoundingClientRect().height);
+}, { passive: false });
 
 cv.addEventListener("pointerdown", function(e){
   e.preventDefault();
@@ -45,7 +51,9 @@ cv.addEventListener("pointerdown", function(e){
     return;
   }
 
-  /* меню, список уровней и панели ловят нажатия сами */
+  /* карта острова: прокрутка или нажатие решится, когда палец отпустят */
+  if (mapGrab(p)) return;
+  /* меню, книга и панели ловят нажатия сами */
   if (uiActive()){ uiPress(p); return; }
   if (near(p, BTN_MENU) && !S.over){ openPause(); return; }
 
