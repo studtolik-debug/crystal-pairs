@@ -1,6 +1,6 @@
 /* Офлайн-кэш: после первой загрузки игра работает без сети.
    Версию бампать при изменении файлов, иначе телефон отдаст старую копию. */
-const CACHE = "fruitjug-v27";
+const CACHE = "fruitjug-v28";
 /* Все файлы игры. По этому же списку tools/build/build-www.js собирает www/. */
 const ASSETS = [
   "./",
@@ -109,6 +109,20 @@ const ASSETS = [
   "./images/items/shaker.png",
   "./images/items/chili.png",
   "./images/cocktails/rainbow.png",
+  "./images/cocktails/breeze.png",
+  "./images/cocktails/lemonade.png",
+  "./images/cocktails/splash.png",
+  "./images/cocktails/coral.png",
+  "./images/cocktails/sunrise.png",
+  "./images/cocktails/citrus.png",
+  "./images/cocktails/carnival.png",
+  "./images/cocktails/kiss.png",
+  "./images/cocktails/flamingo.png",
+  "./images/cocktails/jungle.png",
+  "./images/cocktails/sunset.png",
+  "./images/cocktails/storm.png",
+  "./images/cocktails/gold.png",
+  "./images/cocktails/crown.png",
   "./images/ice/cube.png"
 ];
 

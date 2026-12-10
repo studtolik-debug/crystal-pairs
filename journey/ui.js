@@ -741,14 +741,14 @@ function drawBook(){
     ctx.fillStyle = n ? "rgba(92,52,22,.94)" : "rgba(34,20,11,.85)"; ctx.fill();
     ctx.strokeStyle = n ? "rgba(255,210,150,.4)" : "rgba(255,210,150,.16)"; ctx.lineWidth = 1.3; ctx.stroke();
     if (!n){
-      ctx.save(); ctx.globalAlpha = 0.22; drawCocktail(x + 40, cy + 3, 21, ["#6b5a4c","#4a3c32"]); ctx.restore();
+      ctx.save(); ctx.globalAlpha = 0.22; drawCocktail(x + 40, cy + 3, 21, id, true); ctx.restore();
       ctx.save(); ctx.translate(x + 142, 0);
       text("?", 0, cy + 2, "700 26px", "rgba(255,220,170,.5)");
       text("уровень " + BOOK_LIST[i][1], 0, cy + 24, "600 14px", "rgba(255,220,170,.6)");
       ctx.restore();
       continue;
     }
-    drawCocktail(x + 40, cy + 3, 21, R.tint);
+    drawCocktail(x + 40, cy + 3, 21, id);
     fitText(R.name, x + 144, cy - 18, w - 84, "700 15px", "#ffeccb");
     drawMix(R.mix, x + 144 - mixWidth(R.mix, 28)/2, cy + 5, 28);
     text("приготовлено " + n, x + 144, cy + 35, "600 12.5px", "rgba(255,220,170,.75)");
@@ -758,7 +758,7 @@ function drawBook(){
 function orderRow(y, o, left){
   var R = RECIPES[o.id];
   roundRect(66, y, 348, 70, 14); ctx.fillStyle = "rgba(0,0,0,.26)"; ctx.fill();
-  drawCocktail(102, y + 37, 22, R.tint);
+  drawCocktail(102, y + 37, 22, o.id);
   ctx.font = "700 17px " + UI_FONT; ctx.textAlign = "left"; ctx.fillStyle = "#ffeccb";
   ctx.fillText(R.name, 140, y + 26);
   drawMix(R.mix, 140, y + 49, 30);
@@ -856,7 +856,7 @@ function drawDayWin(){
   panelBg(54, 196, 372, 408);
   text("Заказ выполнен!", 240, 246, "700 28px", "#fff");
   text(DAY_THEMES[weekday(LV.day)].name, 240, 271, "700 16px", "#ffe07a");
-  for (var i=0, n=LV.need.length; i<n; i++) drawCocktail(240 + (i - (n-1)/2)*66, 316, 26, RECIPES[LV.need[i].id].tint);
+  for (var i=0, n=LV.need.length; i<n; i++) drawCocktail(240 + (i - (n-1)/2)*66, 316, 26, LV.need[i].id);
   weekRow(376, t);
   if (LV.pay) payRow(454, Math.min(1, Math.max(0, (PANEL_T - payT())/0.25)));
   btn(110, 490, 260, 56, "Путешествие", "", "main", tap(goLevels));

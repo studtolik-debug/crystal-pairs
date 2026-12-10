@@ -1,11 +1,37 @@
-/* Коктейль в бокале-купе с трубочкой и зонтиком. Рисуется в 20-юнитной
-   сетке и масштабируется до s — один рисунок для таблички, рекордов и итогов.
-   tint — цвет напитка [сверху, снизу], у каждого рецепта свой. */
+/* Коктейль: картинка рецепта (id) или, без id, радужный бокал бесконечной
+   игры. Масштаб s — один для таблички, рекордов, книги и итогов. */
 "use strict";
 
-function drawCocktail(x, y, s, tint){
-  /* без цвета рецепта — просто «коктейль» бесконечной игры: радужный бокал с картинки */
-  if (!tint && drawPicH("cocktail", x, y - s*0.08, s*2.3)) return;
+/* dark — светлый силуэт без подробностей: рецепт в книге ещё не открыт */
+function drawCocktail(x, y, s, id, dark){
+  var k = id ? "cocktail-" + id : "cocktail";
+  if (dark ? drawCocktailShadow(k, x, y - s*0.08, s*2.3) : drawPicH(k, x, y - s*0.08, s*2.3)) return;
+  drawCocktailGlass(x, y, s, dark ? ["#6b5a4c","#4a3c32"] : id && RECIPES[id].tint);
+}
+
+/* силуэты печём один раз на картинку */
+var COCKTAIL_SHADOWS = {};
+function drawCocktailShadow(k, x, y, h){
+  var im = PIC[k];
+  if (!im) return false;
+  var c = COCKTAIL_SHADOWS[k];
+  if (!c){
+    c = COCKTAIL_SHADOWS[k] = document.createElement("canvas");
+    c.width = im.width; c.height = im.height;
+    var g2 = c.getContext("2d");
+    g2.drawImage(im, 0, 0);
+    g2.globalCompositeOperation = "source-in";
+    g2.fillStyle = "#ffdcaa"; g2.fillRect(0, 0, c.width, c.height);
+  }
+  var w = h*im.width/im.height;
+  ctx.drawImage(c, x - w/2, y - h/2, w, h);
+  return true;
+}
+
+/* Пока картинка грузится (или в версии-артефакте без images/) — бокал-купе
+   с трубочкой и зонтиком, нарисованный кодом в 20-юнитной сетке.
+   tint — цвет напитка [сверху, снизу], у каждого рецепта свой. */
+function drawCocktailGlass(x, y, s, tint){
   ctx.save();
   ctx.translate(x, y); ctx.scale(s/20, s/20);
   ctx.lineCap = "round"; ctx.lineJoin = "round";
